@@ -21,7 +21,7 @@ import { carregarBloqueios, motivoBloqueio } from "@/lib/bloqueados";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildCouponCaption, buildMaternityCaption, isFralda, type PromoMeta } from "@/lib/caption";
 import { loadCuponsDoDia, melhorCupom } from "@/lib/cupom-do-dia";
-import { CAMPANHA_CODIGO, LNKS_ETIQUETA, codigoCampanha, comGrupo, grupoNoLnks, linkDaLoja, linkLnks, lojaDoLink, marcaGrupo } from "@/lib/encurtar";
+import { CAMPANHA_CODIGO, LNKS_ETIQUETA, codigoCampanha, comGrupo, grupoNoLnks, linkDaLoja, linkLnks, lojaDoLink, marcaGrupo, nomeDaLoja } from "@/lib/encurtar";
 import { intervaloFimDeSemana } from "@/lib/fim-de-semana";
 
 const EVO_URL = process.env.EVOLUTION_API_URL!;
@@ -243,13 +243,12 @@ async function sendTextEvolution(instance: string, jid: string, text: string) {
   if (!res.ok) throw new Error(`Evolution ${res.status}: ${await res.text().catch(() => "")}`);
 }
 
-const NOME_LOJA: Record<string, string> = { amazon: "AMAZON", ml: "MERCADO LIVRE", shopee: "SHOPEE", magalu: "MAGALU", natura: "NATURA" }; // caixa alta pra chamar atenção (Bruno 30/11)
 async function sendCardWaha(perfil: PerfilWaha, chatId: string, text: string, offer: Offer) {
   if (!WAHA_KEY) throw new Error("WAHA_OFERTAS_API_KEY não configurado");
   const url = offer.affiliate_url || offer.url;
   // 30/11 (Bruno: "colocar na thumb a parte escrita a plataforma que vem os produtos"): a loja escrita na linha de
   // baixo da miniatura (ex.: "Amazon · 💰 R$ 49,90"). Aviso não leva. Desfazer = tirar o prefixo `naLoja`.
-  const nomeLoja = NOME_LOJA[lojaDoLink(offer.url || url || "", offer.platform) || offer.platform || ""] || "";
+  const nomeLoja = nomeDaLoja(lojaDoLink(offer.url || url || "", offer.platform, offer.url)); // caixa alta (Bruno 30/11)
   const naLoja = nomeLoja ? `🛒 ${nomeLoja} · ` : "";
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const preview: any = {
@@ -618,7 +617,7 @@ export async function publishQueueItemForCampaign(
         const codEt = LNKS_ETIQUETA[cod];
         const baseLnks = codEt && lojaDoLink(linkBase, o.platform) === "ml"
           ? await linkDaLoja(linkOriginal, (pf?.short_domain as string | null) ?? null, o.platform, codEt) : linkBase;
-        lnksBase = await linkLnks(db, o.id, baseLnks, o.platform, cod, codEt);
+        lnksBase = await linkLnks(db, o.id, baseLnks, o.platform, cod, codEt, o.url);
       } catch (e) { console.warn("[lnks]", e instanceof Error ? e.message : e); }
     }
     // 26/11: a vitrine pública (promoções do dia, função vitrine_maternas) mostra o link igual saiu no grupo,
