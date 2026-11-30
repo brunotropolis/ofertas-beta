@@ -243,7 +243,7 @@ async function sendTextEvolution(instance: string, jid: string, text: string) {
   if (!res.ok) throw new Error(`Evolution ${res.status}: ${await res.text().catch(() => "")}`);
 }
 
-const NOME_LOJA: Record<string, string> = { amazon: "Amazon", ml: "Mercado Livre", shopee: "Shopee", magalu: "Magalu", natura: "Natura" };
+const NOME_LOJA: Record<string, string> = { amazon: "AMAZON", ml: "MERCADO LIVRE", shopee: "SHOPEE", magalu: "MAGALU", natura: "NATURA" }; // caixa alta pra chamar atenção (Bruno 30/11)
 async function sendCardWaha(perfil: PerfilWaha, chatId: string, text: string, offer: Offer) {
   if (!WAHA_KEY) throw new Error("WAHA_OFERTAS_API_KEY não configurado");
   const url = offer.affiliate_url || offer.url;
@@ -259,7 +259,8 @@ async function sendCardWaha(perfil: PerfilWaha, chatId: string, text: string, of
       ? ((offer.promo_meta as { aviso: { descricao?: string } }).aviso.descricao || "")
       : naLoja + (offer.kind === "cupom"
       ? `🎟️ ${(offer.coupon_meta?.codes?.length ? offer.coupon_meta.codes : [offer.coupon_code]).filter(Boolean).join(" · ")}`
-      : priceLine(offer)),
+      // 30/11 (Bruno): miniatura só com o preço atual, sem o "de R$ X" (o preço original às vezes vem errado)
+      : offer.price_current != null ? `💰 ${moneyBRL(offer.price_current)}` : priceLine(offer)),
   };
   // nunca a imagem de post do Telegram (telesco.pe) — vem com a marca do canal de origem (10/Out)
   if (offer.image_url && !/telesco.pe|telegram.org/i.test(offer.image_url)) preview.image = { url: offer.image_url };
