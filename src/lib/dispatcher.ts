@@ -589,6 +589,7 @@ export async function publishQueueItemForCampaign(
   const linkOriginal = linkBase;
   let lnksBase: string | null = null; // 30/11: link lnks.app.br da metade de teste (null = todos com o direto)
   let codLnks = "m";
+  let lnksTodos = false; // 30/11: campanha fora do teste das metades = todos os grupos com lnks
   if (viaWaha && campaign.perfil_id && !aviso) {
     const { data: pf } = await db.from("perfis").select("short_domain, slug").eq("id", campaign.perfil_id).maybeSingle();
     // 04/Nov: perfil que não é o Maternas (BRUNOTROPOLIS/geek) usa marca "g": Amazon com a tag própria
@@ -600,7 +601,12 @@ export async function publishQueueItemForCampaign(
     codLnks = cod;
     // 30/11: teste lnks.app.br — só em campanha com 2+ grupos de WhatsApp (metade recebe lnks, metade o direto)
     const nWa = groupList.filter((g) => !g.group_jid.startsWith("tg:")).length;
-    if (nWa >= 2 && o.kind !== "cupom") {
+    // 30/11 (Bruno: "quero nos de beleza, fraldas, enxoval, brunotropolis, cupons e lar também"): as outras campanhas
+    // (cod f/c/e/l/b/g) recebem lnks em TODOS os grupos, cupom incluso. O teste das metades segue só nas Maternas (m).
+    // Canais (categoria "canal") ficam de fora. Desfazer = voltar a condição pra só "nWa >= 2 && o.kind !== cupom".
+    lnksTodos = cod !== "m";
+    const usaLnks = campaign.categoria !== "canal" && (lnksTodos ? nWa >= 1 : nWa >= 2 && o.kind !== "cupom");
+    if (usaLnks) {
       try {
         // ML da metade lnks sai com a etiqueta própria (mrnoflnks) pra separar a venda das duas metades
         const codEt = LNKS_ETIQUETA[cod];
@@ -662,7 +668,7 @@ export async function publishQueueItemForCampaign(
         await sendTelegram(group.group_jid.slice(3), caption.split(linkBase).join(lk), o);
       } else if (viaWaha) {
         // cada grupo recebe o link com a marca dele (?g=51) — o encurtador conta o clique por grupo
-        const lk = lnksBase && grupoNoLnks(group.group_name, group.group_jid)
+        const lk = lnksBase && (lnksTodos || grupoNoLnks(group.group_name, group.group_jid))
           ? comGrupo(lnksBase, marcaGrupo(group.group_name, group.group_jid), codLnks)
           : linkBase.includes("/l/") ? comGrupo(linkBase, marcaGrupo(group.group_name, group.group_jid), CAMPANHA_CODIGO[campaign.categoria ?? "geral"]) : linkBase;
         await sendCardWaha({ ...perfilWaha!, waha_url: url }, group.group_jid, caption.split(linkBase).join(lk), { ...o, affiliate_url: lk });
