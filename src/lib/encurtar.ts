@@ -347,3 +347,79 @@ export const codigoCampanha = (slug: string | null | undefined, categoria: strin
   (slug && PERFIL_CODIGO[slug] && (categoria ?? "geral") === "geral") ? PERFIL_CODIGO[slug] : (CAMPANHA_CODIGO[categoria ?? "geral"] ?? "m");
 export const comGrupo = (link: string, g: string, c?: string) =>
   `${link}${link.includes("?") ? "&" : "?"}g=${g}${c ? `&c=${c}` : ""}`;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 30/11 (Bruno: "criar um encurtador nosso com esse domínio... voltando a trackear os links dos grupos"):
+// encurtador próprio lnks.app.br com a loja no subdomínio, sempre sem a última letra (regra das lojas: nunca a
+// marca inteira; Amazon = "amz", escolha do Bruno). O worker utm-redirector resolve o slug, conta o clique
+// (grupo ?g, campanha ?c, loja = subdomínio) e, na Shopee, põe sub_id=<grupo>-<campanha> no an_redir.
+// Teste de 1 semana: metade dos grupos recebe o link lnks, a outra metade segue com o link direto da loja.
+// ─────────────────────────────────────────────────────────────────────────────
+export const LNKS_SUB: Record<string, string> = { amazon: "amz", ml: "melii", shopee: "shope", natura: "natur", magalu: "magal" };
+export function lojaDoLink(u: string, plataforma?: string | null): string | null {
+  if (plataforma === "amazon" || /amazon\.com\.br|amzn\.to|link\.amazon/.test(u)) return "amazon";
+  if (plataforma === "shopee" || /shopee\.com\.br/.test(u)) return "shopee";
+  if (plataforma === "ml" || /meli\.la\/|mercadolivre\.com\.br/.test(u)) return "ml";
+  if (/minhaloja\.natura\.com/.test(u)) return "natura";
+  if (/magazinevoce\.com\.br|magazineluiza\.com\.br/.test(u)) return "magalu";
+  return null;
+}
+/** Metade lnks do teste: grupo "#N" par; sem número, pela paridade do fim do jid. */
+export function grupoNoLnks(groupName: string | null | undefined, jid: string): boolean {
+  const n = (groupName || "").match(/#\s*(\d+)/)?.[1];
+  const v = n ? parseInt(n, 10) : parseInt(jid.replace(/\D/g, "").slice(-3) || "0", 10);
+  return v % 2 === 0;
+}
+/**
+ * Link lnks da oferta. `direto` = o link que a metade direta recebe (linkDaLoja). Destino do lnks:
+ * Amazon = página longa com a tag da campanha (não depende do amzn.to/login de associado); Shopee = an_redir
+ * (aceita sub_id por grupo); o resto = o próprio link direto. 1 slug por destino (destino já carrega a etiqueta).
+ * Falhou qualquer coisa: null, e o grupo recebe o link direto (nunca segura o post).
+ */
+// Trava: só usa lnks se o domínio já responde pelo nosso worker (DNS no Cloudflare + rota). Senão, metade dos
+// grupos receberia link quebrado. Confere a cada 10 min com um caminho que o worker responde 404 "Link não encontrado".
+let lnksVivo: { ok: boolean; em: number } = { ok: false, em: 0 };
+async function lnksNoAr(): Promise<boolean> {
+  if (Date.now() - lnksVivo.em < 10 * 60e3) return lnksVivo.ok;
+  let ok = false;
+  try {
+    const r = await fetch("https://amz.lnks.app.br/_saude", { redirect: "manual", headers: { "user-agent": "lnks-check bot" }, signal: AbortSignal.timeout(5000) });
+    ok = r.status === 404 && /Link não encontrado/.test(await r.text());
+  } catch { ok = false; }
+  lnksVivo = { ok, em: Date.now() };
+  return ok;
+}
+export async function linkLnks(db: DB, offerId: string, direto: string, plataforma: string | null | undefined, campanha: string): Promise<string | null> {
+  const loja = lojaDoLink(direto, plataforma);
+  const sub = loja ? LNKS_SUB[loja] : null;
+  const secret = process.env.UTM_WORKER_SECRET;
+  if (!sub || !secret || !direto) return null;
+  if (!(await lnksNoAr())) return null;
+  let destino = direto;
+  try {
+    if (loja === "amazon") {
+      let u = direto;
+      if (/^https:\/\/(amzn\.to|link\.amazon)\//.test(u)) {
+        const r = await fetch(u, { redirect: "manual", headers: { "user-agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(6000) });
+        u = r.headers.get("location") || u;
+      }
+      const asin = u.match(/\/(?:dp|gp\/product|gp\/aw\/d)\/([A-Z0-9]{10})/i)?.[1];
+      const tag = AMAZON_TAG_CAMPANHA[campanha] || new URL(u).searchParams.get("tag") || "manualdorec0c-20";
+      destino = asin ? `https://www.amazon.com.br/dp/${asin.toUpperCase()}?tag=${tag}` : u;
+    } else if (loja === "shopee") {
+      destino = (await shopeeComMarca(direto)) || direto;
+    }
+  } catch { destino = direto; }
+  const slug = "k" + slugDe(destino).slice(1);
+  try {
+    const r = await fetch("https://manualdorecemnascido.com.br/_utmapi/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Worker-Secret": secret },
+      body: JSON.stringify({ slug, url: destino, description: "lnks (dispatcher)", hidden: true }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!r.ok) return null;
+  } catch { return null; }
+  try { await db.from("link_slugs").upsert({ slug, offer_id: offerId, loja, campanha, destino }, { onConflict: "slug" }); } catch { /* só relatório */ }
+  return `https://${sub}.lnks.app.br/${slug}`;
+}
