@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
  * POST /api/auth/esqueci { email } — "esqueci minha senha" do painel.
  * Só envia pra quem é admin/operator do painel (profiles.role). A resposta é SEMPRE a mesma,
  * pra não revelar quem tem conta. Link de uso único (recovery do Supabase) → /redefinir-senha?token_hash=…
- * E-mail sai pelo Resend (RESEND_API_KEY, domínio manualdorecemnascido.com.br).
+ * E-mail sai pelo Resend (RESEND_API_KEY, domínio buscadorgeek.com.br desde 30/11).
  */
 const ok = () => NextResponse.json({ ok: true });
 const tentativas = new Map<string, number[]>(); // ip → horários (anti-abuso simples, por instância)
@@ -50,7 +50,7 @@ export async function POST(request: Request) {
     method: "POST",
     headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({
-      from: "Painel de Ofertas <no-reply@manualdorecemnascido.com.br>",
+      from: "Buscador Geek <no-reply@buscadorgeek.com.br>",
       to: [email],
       subject: "Trocar a senha do painel de ofertas",
       html,

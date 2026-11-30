@@ -46,7 +46,7 @@ export async function POST(request: Request) {
     method: "POST",
     headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({
-      from: "Painel de Ofertas <no-reply@manualdorecemnascido.com.br>",
+      from: "Buscador Geek <no-reply@buscadorgeek.com.br>",
       to: [email],
       subject: `${codigo} é seu código do painel de ofertas`,
       html,
