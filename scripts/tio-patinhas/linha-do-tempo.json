@@ -199,6 +199,11 @@
       "data": "2026-11-26",
       "tipo": "sistema",
       "o_que": "Lar e Mae com regra do que entra (Lar so casa, Mae so beleza/bem-estar) e cotas por categoria (Lar: cozinha 30%, limpeza 25%, cama e banho 15%, eletroportatil 15%, organizacao 10%, eletro grande 4% com 25%+ off; Mae: cabelo 25%, pele 20%, corpo 20%, bem-estar 15%, maquiagem 12%, aparelho 8%), marca conhecida primeiro, Mae sem marca < R$20 fora e sem masculino. Fraldas: tamanho pelo que vende (G/XG ~metade, RN 5%). Coletores: Boticario no Mae, Karsten e Emma no Lar (Awin, preco de corrigido), Amazon por marca pra casa e beleza. Cupom Magalu destravado no ingest. Medir semana 03-09/12."
+    },
+    {
+      "data": "2026-11-30",
+      "tipo": "sistema",
+      "o_que": "Encurtador lnks.app.br em metade dos grupos (numero par), teste de 1 semana: link amz./melii./shope./natur./magal. com clique por grupo; a outra metade segue com link direto da loja. Liga sozinho quando o DNS passar pra Cloudflare. ML da metade lnks com etiqueta mrnoflnks; Amazon ainda sem etiqueta propria (login de associado). Aba Grupos no painel. Medir comparando as metades."
     }
   ]
 }
