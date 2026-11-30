@@ -39,11 +39,12 @@ export async function middleware(request: NextRequest) {
   // /redefinir-senha só funciona com o token de uso único do link de recuperação (gerado pelo admin).
   // /api/vendas/import: robô de vendas do ML (n8n) — auth própria x-import-secret = CRON_SECRET.
   // /esqueci-senha + /api/auth/esqueci: pedido de link (só envia pra admin/operator; resposta sempre igual).
+  // /api/auth/codigo (+/verificar): login por código no e-mail (30/11); só admin/operator recebe, resposta sempre igual.
   // /api/cliques: o encurtador avisa cada clique — auth própria x-cliques-secret = CLIQUES_SECRET.
   // /api/extensao/sessao: extensão "Sessões de Afiliado" (16/Nov) — auth própria x-extensao-secret = EXTENSAO_SECRET.
   // /api/extensao/eu: auth própria (código pessoal bgx_ no Authorization). /privacidade-extensao: página pública da Chrome Web Store.
   // /api/entrar/[slug]: distribuidor de leads nos grupos (destino público do asofertasmaternas.com.br); só redireciona.
-  const PUBLIC_PATHS = ["/login", "/redefinir-senha", "/esqueci-senha", "/api/auth/esqueci", "/api/cron", "/api/ingest", "/api/keywords/collector", "/api/vendas/import", "/api/entrar", "/api/cliques", "/api/extensao/sessao", "/api/extensao/eu", "/api/extensao/amazon-links", "/api/extensao/magalu", "/privacidade-extensao"];
+  const PUBLIC_PATHS = ["/login", "/redefinir-senha", "/esqueci-senha", "/api/auth/esqueci", "/api/auth/codigo", "/api/cron", "/api/ingest", "/api/keywords/collector", "/api/vendas/import", "/api/entrar", "/api/cliques", "/api/extensao/sessao", "/api/extensao/eu", "/api/extensao/amazon-links", "/api/extensao/magalu", "/privacidade-extensao"];
   const isPublic = PUBLIC_PATHS.some(
     (p) => pathname === p || pathname.startsWith(p + "/")
   );
