@@ -17,7 +17,7 @@ const LOMADEE_CANAL = "manualdorecemnascido";
 // 26/11 (Bruno: "sobre beleza, temos outros sites agora no nosso sistema que podem buscar produtos de beleza não?"):
 // Boticário, Karsten e Emma tinham desconto, mas o preço "de" vinha em outro campo (product_price_old / base_price)
 // e o coletor só lia rrp_price. Com a leitura corrigida: Boticário 735 com 15%+, Karsten 319, Emma 49.
-const MARCAS_AWIN = { lar: /tok ?& ?stok|karsten|^emma/i, mae: /^natura|oceane|botic/i };
+const MARCAS_AWIN = { lar: /tok ?& ?stok|karsten|^emma/i, mae: /^natura|oceane|botic|beleza na web/i }; // 30/11: Beleza na Web (feed Awin 53 mil itens)
 /** preço "de" de cada loja da Awin: rrp_price (padrão), product_price_old ("59.85 BRL", Boticário), base_price ("R$ 319,90", Karsten) */
 const precoDe = (l) => { for (const v of [l.rrp_price, l.product_price_old, l.base_price]) { const s = String(v ?? "").replace(/BRL|R\$/g, "").trim(); if (!s) continue; const n = /,\d{1,2}$/.test(s) ? parseFloat(s.replace(/\./g, "").replace(",", ".")) : parseFloat(s); if (n > 0) return Math.round(n * 100) / 100; } return null; };
 // 26/11 (estudo produtos, Bruno: "pode aplicar as 5"): Magalu também nas Maternas (equipe postava 8-10% de Magalu+Natura;
