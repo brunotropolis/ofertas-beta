@@ -606,7 +606,7 @@ export async function publishQueueItemForCampaign(
         const codEt = LNKS_ETIQUETA[cod];
         const baseLnks = codEt && lojaDoLink(linkBase, o.platform) === "ml"
           ? await linkDaLoja(linkOriginal, (pf?.short_domain as string | null) ?? null, o.platform, codEt) : linkBase;
-        lnksBase = await linkLnks(db, o.id, baseLnks, o.platform, cod);
+        lnksBase = await linkLnks(db, o.id, baseLnks, o.platform, cod, codEt);
       } catch (e) { console.warn("[lnks]", e instanceof Error ? e.message : e); }
     }
     // 26/11: a vitrine pública (promoções do dia, função vitrine_maternas) mostra o link igual saiu no grupo,

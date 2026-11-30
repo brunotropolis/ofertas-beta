@@ -85,7 +85,7 @@ export async function GET(request: Request) {
       .reduce((a: Any, e: Any) => ({ cliques: a.cliques + (e.cliques || 0), vendas: a.vendas + (e.vendas || 0), comissao: a.comissao + Number(e.comissao || 0) }), { cliques: 0, vendas: 0, comissao: 0 });
     const metades = {
       ml: { lnks: soma("ml", "mrnoflnks"), direto: soma("ml", "asofertasmaternas") },
-      amazon: { lnks: soma("amazon", "mrnoflnks-20"), direto: soma("amazon", "mrnofmaternas-20"), aviso: "a etiqueta da metade lnks na Amazon ainda não existe (precisa do login de associado)" },
+      amazon: { lnks: soma("amazon", "mrnoflnks-20"), direto: soma("amazon", "mrnofmaternas-20"), aviso: "a Amazon mostra a venda por etiqueta com 1 a 2 dias de atraso" },
       shopee: shopeeMetade,
     };
 

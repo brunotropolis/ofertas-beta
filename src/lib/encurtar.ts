@@ -80,7 +80,7 @@ async function registrar(db: DB, offerId: string, link: string, shortDomain: str
 // grupo (encurtador); a campanha segue marcada dentro do próprio link (tag Amazon, sub_id Shopee, etiqueta ML).
 // Desfazer: no dispatcher, voltar a chamar garantirLinkCurto no lugar de linkDaLoja.
 // ─────────────────────────────────────────────────────────────────────────────
-const AMAZON_TAG_CAMPANHA: Record<string, string> = { m: "mrnofmaternas-20", f: "mrnoffraldas-20", c: "mrnofcupons-20", e: "mrnofenxoval-20", l: "mrnoflar-20", b: "mrnofmae-20", g: "buscadorgeek-20" }; // g = Buscador Geek (16/Nov); l/b = Lar e Mãe (26/Nov)
+const AMAZON_TAG_CAMPANHA: Record<string, string> = { m: "mrnofmaternas-20", f: "mrnoffraldas-20", c: "mrnofcupons-20", e: "mrnofenxoval-20", l: "mrnoflar-20", b: "mrnofmae-20", g: "buscadorgeek-20", n: "mrnoflnks-20" }; // n = metade lnks das Maternas (30/11); g = Buscador Geek (16/Nov); l/b = Lar e Mãe (26/Nov)
 // 26/Nov (Bruno: medir as vendas de cada projeto): etiqueta do ML por campanha, gerada na hora de postar (antes o
 // meli.la vinha da coleta com uma etiqueta só). Etiquetas criadas na conta do Manual. m segue asofertasmaternas
 // (a etiqueta de sempre dos grupos, não quebra o histórico desde 23/10).
@@ -355,7 +355,7 @@ export const comGrupo = (link: string, g: string, c?: string) =>
 // (grupo ?g, campanha ?c, loja = subdomínio) e, na Shopee, põe sub_id=<grupo>-<campanha> no an_redir.
 // Teste de 1 semana: metade dos grupos recebe o link lnks, a outra metade segue com o link direto da loja.
 // ─────────────────────────────────────────────────────────────────────────────
-/** Etiqueta da metade lnks (pra comparar venda entre as metades). Amazon: falta criar o ID (login de associado). */
+/** Etiqueta da metade lnks (pra comparar venda entre as metades): ML mrnoflnks, Amazon mrnoflnks-20 (criados 30/11). */
 export const LNKS_ETIQUETA: Record<string, string> = { m: "n" };
 export const LNKS_SUB: Record<string, string> = { amazon: "amz", ml: "melii", shopee: "shope", natura: "natur", magalu: "magal" };
 export function lojaDoLink(u: string, plataforma?: string | null): string | null {
@@ -391,7 +391,7 @@ async function lnksNoAr(): Promise<boolean> {
   lnksVivo = { ok, em: Date.now() };
   return ok;
 }
-export async function linkLnks(db: DB, offerId: string, direto: string, plataforma: string | null | undefined, campanha: string): Promise<string | null> {
+export async function linkLnks(db: DB, offerId: string, direto: string, plataforma: string | null | undefined, campanha: string, codEtiqueta?: string): Promise<string | null> {
   const loja = lojaDoLink(direto, plataforma);
   const sub = loja ? LNKS_SUB[loja] : null;
   const secret = process.env.UTM_WORKER_SECRET;
@@ -406,7 +406,7 @@ export async function linkLnks(db: DB, offerId: string, direto: string, platafor
         u = r.headers.get("location") || u;
       }
       const asin = u.match(/\/(?:dp|gp\/product|gp\/aw\/d)\/([A-Z0-9]{10})/i)?.[1];
-      const tag = AMAZON_TAG_CAMPANHA[campanha] || new URL(u).searchParams.get("tag") || "manualdorec0c-20";
+      const tag = (codEtiqueta && AMAZON_TAG_CAMPANHA[codEtiqueta]) || AMAZON_TAG_CAMPANHA[campanha] || new URL(u).searchParams.get("tag") || "manualdorec0c-20";
       destino = asin ? `https://www.amazon.com.br/dp/${asin.toUpperCase()}?tag=${tag}` : u;
     } else if (loja === "shopee") {
       destino = (await shopeeComMarca(direto)) || direto;
