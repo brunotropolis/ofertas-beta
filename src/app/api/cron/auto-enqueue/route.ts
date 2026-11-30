@@ -26,7 +26,7 @@ export async function POST(request: Request) {
   if (!serviceKey) {
     return NextResponse.json({ error: "SUPABASE_SERVICE_ROLE_KEY não configurado" }, { status: 503 });
   }
-  const db = createClient(supabaseUrl, serviceKey);
+  const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
   try {
     const result = await autoEnqueueAll(db);

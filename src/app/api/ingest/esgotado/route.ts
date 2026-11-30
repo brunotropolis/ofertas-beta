@@ -26,7 +26,7 @@ export async function POST(request: Request) {
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!serviceKey) return NextResponse.json({ error: "SUPABASE_SERVICE_ROLE_KEY não configurado" }, { status: 503 });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey) as any;
+  const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } }) as any;
 
   const parsed = parseOrError(Schema, await request.json().catch(() => ({})));
   if (!parsed.ok) return NextResponse.json(parsed.error, { status: 400 });

@@ -31,7 +31,7 @@ export async function POST(request: Request) {
       { status: 503 }
     );
   }
-  const db = createClient(supabaseUrl, serviceKey);
+  const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
   try {
     const result = await tickAll(db);

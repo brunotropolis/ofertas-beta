@@ -33,7 +33,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   const reserva = (cat !== "geral" && RESERVA[`${slug}:${cat}`]) || RESERVA[slug] || "https://asofertasmaternas.com.br";
 
   try {
-    const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } }) as Any;
+    const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false, autoRefreshToken: false } }) as Any;
     const { data: perfil } = await db.from("perfis").select("id").eq("slug", slug).maybeSingle();
     if (!perfil) return responder(reserva);
     // 23/Out: consultas em paralelo (eram 6 em fila, ~2–3s com a tela de carregamento esperando)
