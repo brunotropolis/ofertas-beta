@@ -84,7 +84,7 @@ const AMAZON_TAG_CAMPANHA: Record<string, string> = { m: "mrnofmaternas-20", f: 
 // 26/Nov (Bruno: medir as vendas de cada projeto): etiqueta do ML por campanha, gerada na hora de postar (antes o
 // meli.la vinha da coleta com uma etiqueta só). Etiquetas criadas na conta do Manual. m segue asofertasmaternas
 // (a etiqueta de sempre dos grupos, não quebra o histórico desde 23/10).
-const ML_ETIQUETA_CAMPANHA: Record<string, string> = { m: "asofertasmaternas", f: "mrnoffraldas", c: "mrnofcupons", e: "mrnofenxoval", l: "mrnoflar", b: "mrnofmae" };
+const ML_ETIQUETA_CAMPANHA: Record<string, string> = { m: "asofertasmaternas", f: "mrnoffraldas", c: "mrnofcupons", e: "mrnofenxoval", l: "mrnoflar", b: "mrnofmae", n: "mrnoflnks" }; // n = metade lnks das Maternas (teste 30/11)
 // Sessões candidatas, em ordem: 1) campanha LAR (slot só do servidor, gravado com a sessão da conta do Manual, que é
 // a dona das etiquetas mrnof*); 2) campanha principal das Maternas (a extensão grava ali a sessão do Chrome dela, que em
 // 26/11 era a conta Brunotropolis). Só vale o link se o ML devolver a MESMA etiqueta pedida (conta errada devolve a
@@ -355,6 +355,8 @@ export const comGrupo = (link: string, g: string, c?: string) =>
 // (grupo ?g, campanha ?c, loja = subdomínio) e, na Shopee, põe sub_id=<grupo>-<campanha> no an_redir.
 // Teste de 1 semana: metade dos grupos recebe o link lnks, a outra metade segue com o link direto da loja.
 // ─────────────────────────────────────────────────────────────────────────────
+/** Etiqueta da metade lnks (pra comparar venda entre as metades). Amazon: falta criar o ID (login de associado). */
+export const LNKS_ETIQUETA: Record<string, string> = { m: "n" };
 export const LNKS_SUB: Record<string, string> = { amazon: "amz", ml: "melii", shopee: "shope", natura: "natur", magalu: "magal" };
 export function lojaDoLink(u: string, plataforma?: string | null): string | null {
   if (plataforma === "amazon" || /amazon\.com\.br|amzn\.to|link\.amazon/.test(u)) return "amazon";

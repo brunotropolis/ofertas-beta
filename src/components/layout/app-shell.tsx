@@ -20,7 +20,7 @@ import {
   History,
   Menu,
   X,
-  Puzzle, Thermometer, Ban } from "lucide-react";
+  Puzzle, Thermometer, Ban, Users } from "lucide-react";
 
 type NavItem = { href: string; label: string; icon: React.ElementType };
 type NavSection = { title: string; items: NavItem[] };
@@ -54,6 +54,7 @@ const NAV_SECTIONS: NavSection[] = [
     title: "Métricas",
     items: [
       { href: "/vendas", label: "Vendas", icon: Wallet },
+      { href: "/grupos", label: "Grupos", icon: Users },
       { href: "/precos", label: "Caro ou barato", icon: Thermometer },
       { href: "/historico", label: "Histórico", icon: History },
     ],

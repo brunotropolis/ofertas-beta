@@ -21,7 +21,7 @@ import { carregarBloqueios, motivoBloqueio } from "@/lib/bloqueados";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildCouponCaption, buildMaternityCaption, isFralda, type PromoMeta } from "@/lib/caption";
 import { loadCuponsDoDia, melhorCupom } from "@/lib/cupom-do-dia";
-import { CAMPANHA_CODIGO, codigoCampanha, comGrupo, grupoNoLnks, linkDaLoja, linkLnks, marcaGrupo } from "@/lib/encurtar";
+import { CAMPANHA_CODIGO, LNKS_ETIQUETA, codigoCampanha, comGrupo, grupoNoLnks, linkDaLoja, linkLnks, lojaDoLink, marcaGrupo } from "@/lib/encurtar";
 import { intervaloFimDeSemana } from "@/lib/fim-de-semana";
 
 const EVO_URL = process.env.EVOLUTION_API_URL!;
@@ -586,6 +586,7 @@ export async function publishQueueItemForCampaign(
   // 04/Nov: post sai com o link DIRETO da loja (como no manual), não mais com o link curto que contava clique
   // por grupo. Desfazer = trocar linkDaLoja por garantirLinkCurto(db, o.id, linkBase, dominio, o.platform, o.kind).
   let linkBase = o.affiliate_url || o.url;
+  const linkOriginal = linkBase;
   let lnksBase: string | null = null; // 30/11: link lnks.app.br da metade de teste (null = todos com o direto)
   let codLnks = "m";
   if (viaWaha && campaign.perfil_id && !aviso) {
@@ -600,7 +601,13 @@ export async function publishQueueItemForCampaign(
     // 30/11: teste lnks.app.br — só em campanha com 2+ grupos de WhatsApp (metade recebe lnks, metade o direto)
     const nWa = groupList.filter((g) => !g.group_jid.startsWith("tg:")).length;
     if (nWa >= 2 && o.kind !== "cupom") {
-      try { lnksBase = await linkLnks(db, o.id, linkBase, o.platform, cod); } catch (e) { console.warn("[lnks]", e instanceof Error ? e.message : e); }
+      try {
+        // ML da metade lnks sai com a etiqueta própria (mrnoflnks) pra separar a venda das duas metades
+        const codEt = LNKS_ETIQUETA[cod];
+        const baseLnks = codEt && lojaDoLink(linkBase, o.platform) === "ml"
+          ? await linkDaLoja(linkOriginal, (pf?.short_domain as string | null) ?? null, o.platform, codEt) : linkBase;
+        lnksBase = await linkLnks(db, o.id, baseLnks, o.platform, cod);
+      } catch (e) { console.warn("[lnks]", e instanceof Error ? e.message : e); }
     }
     // 26/11: a vitrine pública (promoções do dia, função vitrine_maternas) mostra o link igual saiu no grupo,
     // com a etiqueta da campanha. Guarda por campanha; falhar aqui nunca segura o post.
