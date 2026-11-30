@@ -243,18 +243,23 @@ async function sendTextEvolution(instance: string, jid: string, text: string) {
   if (!res.ok) throw new Error(`Evolution ${res.status}: ${await res.text().catch(() => "")}`);
 }
 
+const NOME_LOJA: Record<string, string> = { amazon: "Amazon", ml: "Mercado Livre", shopee: "Shopee", magalu: "Magalu", natura: "Natura" };
 async function sendCardWaha(perfil: PerfilWaha, chatId: string, text: string, offer: Offer) {
   if (!WAHA_KEY) throw new Error("WAHA_OFERTAS_API_KEY não configurado");
   const url = offer.affiliate_url || offer.url;
+  // 30/11 (Bruno: "colocar na thumb a parte escrita a plataforma que vem os produtos"): a loja escrita na linha de
+  // baixo da miniatura (ex.: "Amazon · 💰 R$ 49,90"). Aviso não leva. Desfazer = tirar o prefixo `naLoja`.
+  const nomeLoja = NOME_LOJA[lojaDoLink(offer.url || url || "", offer.platform) || offer.platform || ""] || "";
+  const naLoja = nomeLoja ? `🛒 ${nomeLoja} · ` : "";
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const preview: any = {
     url,
     title: ((offer.promo_meta as PromoMeta | null)?.nome_curto || offer.title || "Oferta").slice(0, 120), // 26/11: miniatura com o nome curto
     description: (offer.promo_meta as { aviso?: { descricao?: string } } | null)?.aviso
       ? ((offer.promo_meta as { aviso: { descricao?: string } }).aviso.descricao || "")
-      : offer.kind === "cupom"
+      : naLoja + (offer.kind === "cupom"
       ? `🎟️ ${(offer.coupon_meta?.codes?.length ? offer.coupon_meta.codes : [offer.coupon_code]).filter(Boolean).join(" · ")}`
-      : priceLine(offer),
+      : priceLine(offer)),
   };
   // nunca a imagem de post do Telegram (telesco.pe) — vem com a marca do canal de origem (10/Out)
   if (offer.image_url && !/telesco.pe|telegram.org/i.test(offer.image_url)) preview.image = { url: offer.image_url };
