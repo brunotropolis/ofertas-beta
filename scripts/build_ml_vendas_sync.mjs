@@ -28,12 +28,29 @@ if (!cronSecret) throw new Error("CRON_SECRET não achado no Tick");
 const jsCode = `// GERADO por ofertas-beta/scripts/build_ml_vendas_sync.mjs — editar lá e rodar o build.
 const h = this.helpers;
 // 16/Nov: sessão vem da extensão "Sessões de Afiliado" (painel); a do cofre fica de reserva
-let COOKIE = ${JSON.stringify(env.ML_COOKIE_MATERNA)};
-try { const s = await h.httpRequest({ url: 'https://app.buscadorgeek.com.br/api/extensao/sessao?perfil=ofertas-maternas&loja=ml', headers: { 'x-extensao-secret': ${JSON.stringify(env.EXTENSAO_SECRET || "")} }, json: true, timeout: 10000 }); if (s && s.cookie) COOKIE = s.cookie; } catch (e) {}
+const COFRE = ${JSON.stringify(env.ML_COOKIE_MATERNA)};
+let EXT = null;
+try { const s = await h.httpRequest({ url: 'https://app.buscadorgeek.com.br/api/extensao/sessao?perfil=ofertas-maternas&loja=ml', headers: { 'x-extensao-secret': ${JSON.stringify(env.EXTENSAO_SECRET || "")} }, json: true, timeout: 10000 }); if (s && s.cookie) EXT = s.cookie; } catch (e) {}
 const SECRET = ${JSON.stringify(cronSecret)};
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36';
-const DIAS = 35;
+// 01/Dez: 35 > 90 dias, pra venda cancelada depois de 35 dias mudar de status (antes ficava válida pra sempre)
+const DIAS = 90;
 const brt = (ms) => new Date(ms - 3 * 3600e3).toISOString().slice(0, 10);
+// 01/Dez TRAVA DE CONTA: de 24 a 30/11 a sessão da extensão entregou a conta do Brunotropolis e 25 vendas dela
+// entraram como Maternas. Só segue com sessão que mostra a etiqueta da conta materna; senão tenta a outra; senão para.
+const TAGS_MATERNA = ['manualmanual20230331072922', 'asofertasmaternas'];
+const ehMaterna = async (cookie) => {
+  try {
+    const r = await h.httpRequest({ url: 'https://www.mercadolivre.com.br/affiliate-program/api/dashboard/ganancias?metric_tab=general&type=GENERAL&filter_time_range=' + encodeURIComponent(brt(Date.now() - 7 * 86400e3) + 'T00:00:00.000-03:00--' + brt(Date.now()) + 'T00:00:00.000-03:00'),
+      headers: { cookie, 'user-agent': UA, accept: 'application/json' }, json: false, returnFullResponse: true, ignoreHttpStatusErrors: true, timeout: 60000 });
+    const j = typeof r.body === 'object' && r.body && !Buffer.isBuffer(r.body) ? r.body : JSON.parse(String(r.body || ''));
+    return (j.item_list || []).some((e) => TAGS_MATERNA.includes(e.tag));
+  } catch (e) { return false; }
+};
+let COOKIE = null, sessaoUsada = null;
+if (EXT && await ehMaterna(EXT)) { COOKIE = EXT; sessaoUsada = 'extensao'; }
+else if (await ehMaterna(COFRE)) { COOKIE = COFRE; sessaoUsada = EXT ? 'cofre (extensao entregou OUTRA conta)' : 'cofre'; }
+else throw new Error('ML: nenhuma sessão é da conta materna (extensão e cofre). Nada gravado. Entrar no ML do Manual no Chrome manualdorecemnascido.');
 const fim = brt(Date.now());                       // hoje 00:00 BRT (fim precisa ser <= hoje)
 const ini = brt(Date.now() - DIAS * 86400e3);
 const range = encodeURIComponent(ini + 'T00:00:00.000-03:00--' + fim + 'T00:00:00.000-03:00');
@@ -86,7 +103,7 @@ try {
     if (r.statusCode >= 300) erroEtiquetas = 'import etiquetas ' + r.statusCode + ' ' + String(r.body).slice(0, 150);
   }
 } catch (e) { erroEtiquetas = String(e).slice(0, 200); }
-return [{ json: { janela: ini + '..' + fim, vendas: rows.length, gravadas, comissao_sem_canceladas: Math.round(com * 100) / 100, etiquetas: etiquetas.length, erroEtiquetas } }];
+return [{ json: { sessao: sessaoUsada, janela: ini + '..' + fim, vendas: rows.length, gravadas, comissao_sem_canceladas: Math.round(com * 100) / 100, etiquetas: etiquetas.length, erroEtiquetas } }];
 `;
 
 const nodes = [

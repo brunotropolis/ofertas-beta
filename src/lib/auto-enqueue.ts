@@ -109,6 +109,7 @@ const META_EQUIP = 0.20;
 const META_NATURA = 0.04;
 const META_ALIMENTA = 0.02;
 const TETO_SHOPEE = 0.10;
+const META_SHOPEE = 0.08;
 const ehEquipBom = (o: { title?: string | null; price_current?: number | null }) => { const t = o.title || ""; const p = o.price_current ?? 0; return EQUIP.test(t) && MARCA_BOA.test(t) && p >= 30 && p <= 800; };
 const ehEquipOk = (o: { title?: string | null; price_current?: number | null; platform?: string | null }) => { const t = o.title || ""; const p = o.price_current ?? 0; return EQUIP.test(t) && p >= 100 && p <= 800 && o.platform !== "shopee"; };
 const ehEquip = (o: { title?: string | null; price_current?: number | null; platform?: string | null }) => ehEquipBom(o) || ehEquipOk(o);
@@ -261,7 +262,10 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
   // 27/11 (Bruno: "aumentamos um pouco a proporção de magalu, natura e shopee", "pode ligar 170"): na geral das Maternas
   // no plantão: Amazon 30%, ML 30%, Shopee 20%, Magalu 12%, Natura 8% (dia normal: ML 45%, Amazon 33%, Magalu 10%)
   const mixBlack = !ehDia1111() && ehDiaFritar() && c.perfil_id === PERFIL_MATERNAS && (c.categoria ?? "geral") === "geral";
-  const metaShopee = mixBlack ? 0.20 : metaShopee1111;
+  // 01/Dez (Tio Patinhas, Bruno: "manda ver"): Shopee tinha só teto (10%), sem piso. As cotas de 26/11 ocuparam a fila
+  // e a Shopee caiu pra 0 a 1 post por dia na geral (era 12 a 15); venda foi de ~20 pra 3 itens/dia. Piso de 8% na geral.
+  const pisoShopee = c.perfil_id === PERFIL_MATERNAS && (c.categoria ?? "geral") === "geral" ? META_SHOPEE : 0;
+  const metaShopee = mixBlack ? 0.20 : Math.max(metaShopee1111, pisoShopee);
   const metaMl = mixBlack ? 0.30 : META_ML, metaAmazon = mixBlack ? 0.30 : META_AMAZON;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let nGeek = feitos.filter((o: any) => o.perfil_id === PERFIL_GEEK).length;
