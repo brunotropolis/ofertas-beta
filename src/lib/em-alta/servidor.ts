@@ -58,16 +58,21 @@ type NoShopee = { itemId: number; shopId: number; productName: string; imageUrl:
 export async function shopeeBusca(keyword: string, limit = 10): Promise<NoShopee[]> {
   const appId = process.env.SHOPEE_APP_ID, secret = process.env.SHOPEE_APP_SECRET;
   if (!appId || !secret) throw new Error("SHOPEE_APP_ID/SECRET ausentes");
-  // sortType 2 = mais vendidos
-  const body = JSON.stringify({ query: `{productOfferV2(keyword:${JSON.stringify(keyword)},sortType:2,page:1,limit:${limit}){nodes{itemId shopId productName imageUrl priceMin priceMax sales ratingStar priceDiscountRate offerLink productLink}}}` });
-  const ts = Math.floor(Date.now() / 1000);
-  const sig = crypto.createHash("sha256").update(`${appId}${ts}${body}${secret}`).digest("hex");
-  const r = await fetch("https://open-api.affiliate.shopee.com.br/graphql", {
-    method: "POST", headers: { "content-type": "application/json", authorization: `SHA256 Credential=${appId},Timestamp=${ts},Signature=${sig}` }, body, signal: AbortSignal.timeout(10000),
-  });
-  const j = await r.json();
-  if (j?.errors?.length) throw new Error("Shopee: " + JSON.stringify(j.errors).slice(0, 150));
-  return j?.data?.productOfferV2?.nodes ?? [];
+  // sortType 2 = mais vendidos. A API devolve "System Error [10000]" de vez em quando na mesma consulta: tenta de novo.
+  const body = JSON.stringify({ query: `{productOfferV2(keyword:${JSON.stringify(keyword)},sortType:2,limit:${limit}){nodes{itemId shopId productName imageUrl priceMin priceMax sales ratingStar priceDiscountRate offerLink productLink}}}` });
+  let ultimo = "";
+  for (let t = 0; t < 4; t++) {
+    if (t) await new Promise((r) => setTimeout(r, 800 * t));
+    const ts = Math.floor(Date.now() / 1000);
+    const sig = crypto.createHash("sha256").update(`${appId}${ts}${body}${secret}`).digest("hex");
+    const r = await fetch("https://open-api.affiliate.shopee.com.br/graphql", {
+      method: "POST", headers: { "content-type": "application/json", authorization: `SHA256 Credential=${appId},Timestamp=${ts},Signature=${sig}` }, body, signal: AbortSignal.timeout(10000),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!j?.errors?.length && j?.data?.productOfferV2) return j.data.productOfferV2.nodes ?? [];
+    ultimo = JSON.stringify(j?.errors ?? j).slice(0, 150);
+  }
+  throw new Error("Shopee: " + ultimo);
 }
 const itemShopee = (n: NoShopee, pos: number, extra: Record<string, unknown>): Item => {
   const preco = num(n.priceMin), max = num(n.priceMax);
@@ -79,10 +84,12 @@ const itemShopee = (n: NoShopee, pos: number, extra: Record<string, unknown>): I
 };
 export async function shopeeMaisVendidos(seg: Segmento): Promise<Item[]> {
   const todos: (NoShopee & { kw: string })[] = [];
+  const erros: string[] = [];
   for (const kw of seg.shopee) {
-    (await shopeeBusca(kw, 15)).forEach((n) => todos.push({ ...n, kw }));
+    try { (await shopeeBusca(kw, 15)).forEach((n) => todos.push({ ...n, kw })); } catch (e) { erros.push(`${kw}: ${(e as Error).message}`); }
     await new Promise((r) => setTimeout(r, 400));
   }
+  if (!todos.length && erros.length) throw new Error(erros.join("; "));
   const vistos = new Set<string>();
   return todos.sort((a, b) => (b.sales || 0) - (a.sales || 0))
     .filter((n) => { const k = `${n.shopId}.${n.itemId}`; if (vistos.has(k)) return false; vistos.add(k); return true; })
