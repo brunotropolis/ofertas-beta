@@ -54,7 +54,7 @@ const nomeChave = (s) => String(s || "").toLowerCase().normalize("NFD").replace(
 const [ml, shp, amzMes, diario, camps, grupos, cliques] = await Promise.all([
   all(`affiliate_sales?select=sold_at,product_name,category,store,gross_value,units,commission,status,sale_type&source=eq.ml&sold_at=gte.${inicio}`),
   all(`affiliate_sales?select=sold_at,product_name,category,gross_value,units,commission,status,sale_type,utm,synced_at&source=eq.shopee&sold_at=gte.${inicio}`),
-  all(`affiliate_sales?select=period_start,period_end,product_name,category,store,gross_value,units,clicks,commission&source=eq.amazon&period_start=gte.${inicio}`),
+  all(`affiliate_sales?select=external_id,period_start,period_end,product_name,category,store,gross_value,units,clicks,commission&source=eq.amazon&period_start=gte.${inicio}`),
   all(`afiliado_etiquetas_diario?select=fonte,tag,dia,cliques,vendas,comissao&dia=gte.${inicio}`),
   all(`campaigns?select=id,name,categoria&perfil_id=eq.${PERFIL}`),
   all(`grupos_resumo_diario?select=dia,grupos,vagas,pessoas_unicas,entraram,sairam&perfil_id=eq.${PERFIL}&order=dia`),
@@ -96,7 +96,11 @@ const mes = {};
 const M = (m) => (mes[m] ||= { out: 0, magalu: 0, natura: 0, awin: 0, ml: 0, shp: 0, amz: 0, gmvMl: 0, gmvShp: 0, gmvAmz: 0, vendasMl: 0, cancMl: 0, pedShp: 0, cancShp: 0, itensAmz: 0, cliquesAmz: 0, amzOcultos: 0, amzGrupos: 0 });
 for (const r of ml) { const m = M(diaBRT(r.sold_at).slice(0, 7)); if (cancel(r.status)) m.cancMl++; else { m.ml += +r.commission || 0; m.gmvMl += +r.gross_value || 0; m.vendasMl++; } }
 for (const r of shp) { const m = M(diaBRT(r.sold_at).slice(0, 7)); if (cancel(r.status)) m.cancShp++; else { m.shp += +r.commission || 0; m.gmvShp += +r.gross_value || 0; m.pedShp++; } }
+// 01/Dez: o leitor novo grava o mês com id terminado em ":mes". Se a tarefa antiga (CSV) gravar outro balde do mesmo mês e loja,
+// vale só o do leitor novo (senão o mês dobra).
+const temNovo = new Set(amzMes.filter((r) => /:mes$/.test(r.external_id || "")).map((r) => r.store + r.period_start.slice(0, 7)));
 for (const r of amzMes) {
+  if (temNovo.has(r.store + r.period_start.slice(0, 7)) && !/:mes$/.test(r.external_id || "")) continue;
   const m = M(r.period_start.slice(0, 7)), c = +r.commission || 0;
   m.amz += c; m.gmvAmz += +r.gross_value || 0; m.itensAmz += +r.units || 0; m.cliquesAmz += +r.clicks || 0;
   if (!r.product_name || /^(others?|-|none|outros produtos.*)$/i.test(r.product_name)) m.amzOcultos += c;
