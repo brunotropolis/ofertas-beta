@@ -197,8 +197,12 @@ try {
   }
 } finally { await chrome?.fechar(); }
 
-// servidor: Shopee + tendências do ML (API) + cruzamento + oferta pronta pra cada termo
+// servidor: Shopee + cruzamento + oferta pronta pra cada termo. Direto no host do EasyPanel (o proxy da Cloudflare corta
+// em 100 s) e um segmento por vez (cada um leva 1 a 4 min).
 if (!DRY) {
-  const r = await fetch(`${APP}/api/cron/em-alta`, { method: "POST", headers: { "content-type": "application/json", "x-em-alta-secret": SEC }, body: JSON.stringify({ perfis }) });
-  log("cron em-alta", r.status, (await r.text()).slice(0, 300));
+  const HOST = process.env.EM_ALTA_HOST || "https://ofertas-beta-painel.xktssy.easypanel.host";
+  for (const perfil of perfis) {
+    const r = await fetch(`${HOST}/api/cron/em-alta`, { method: "POST", headers: { "content-type": "application/json", "x-em-alta-secret": SEC }, body: JSON.stringify({ perfis: [perfil] }), signal: AbortSignal.timeout(320000) }).catch((e) => ({ status: "erro", text: async () => e.message }));
+    log("cron em-alta", perfil, r.status, (await r.text()).slice(0, 300));
+  }
 }
