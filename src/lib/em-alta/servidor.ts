@@ -156,10 +156,11 @@ export async function mlTendencias(seg: Segmento): Promise<Item[] | null> {
 const PARADAS = new Set(["de", "da", "do", "das", "dos", "para", "pra", "com", "sem", "e", "o", "a", "os", "as", "em", "no", "na", "kit", "the", "um", "uma", "como", "que", "qual", "melhor", "preço", "preco", "comprar", "onde", "black", "friday"]);
 export const norm = (s: string | null | undefined) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 export const tokens = (s: string | null | undefined) => norm(s).split(/[^a-z0-9]+/).filter((t) => t.length >= 3 && !PARADAS.has(t));
-/** o termo "bate" com o título quando as palavras fortes do termo (até 3) aparecem todas no título */
+/** o termo "bate" com o título quando as palavras fortes do termo (até 3, mínimo 2) aparecem todas no título */
 export function bate(termo: string, titulo: string | null | undefined) {
   const ts = tokens(termo).slice(0, 3);
-  if (!ts.length) return false;
+  // 1 palavra só ("fralda black friday" vira "fralda") marcaria a categoria inteira: precisa de 2+ palavras fortes
+  if (ts.length < 2) return false;
   const tt = new Set(tokens(titulo));
   return ts.every((t) => tt.has(t) || [...tt].some((x) => x.length > 4 && (x.startsWith(t) || t.startsWith(x))));
 }
