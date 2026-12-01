@@ -177,6 +177,7 @@ export default function CampanhasClient({ initialCampaigns }: Props) {
               initialGroups={detail.groups}
               perfilId={perfilId}
               perfilNome={perfil?.nome ?? null}
+              perfilSlug={(perfil as { slug?: string } | null)?.slug ?? null}
               numeros={numeros}
               onChanged={(u) => setCampaigns((prev) => prev.map((c) => (c.id === u.id ? { ...c, ...u } : c)))}
               onDelete={() => handleDelete(detail.campaign.id)}

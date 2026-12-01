@@ -46,3 +46,4 @@ scripts/ml_cupons.log
 # Tio Patinhas (saida com dado de vendas, fora do git)
 scripts/tio-patinhas/.saida/
 backups/
+scripts/em-alta/.chrome-profile/

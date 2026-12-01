@@ -37,9 +37,11 @@ export default async function CampaignDetailPage({
   // Perfil (nicho) da campanha — as palavras-chave vivem no perfil.
   const perfilId = (campaign as unknown as { perfil_id?: string | null }).perfil_id ?? null;
   let perfilNome: string | null = null;
+  let perfilSlug: string | null = null;
   if (perfilId) {
-    const { data: perfil } = await supabase.from("perfis").select("nome").eq("id", perfilId).maybeSingle();
+    const { data: perfil } = await supabase.from("perfis").select("nome, slug").eq("id", perfilId).maybeSingle();
     perfilNome = (perfil as { nome?: string } | null)?.nome ?? null;
+    perfilSlug = (perfil as { slug?: string } | null)?.slug ?? null;
   }
 
   return (
@@ -58,6 +60,7 @@ export default async function CampaignDetailPage({
         initialGroups={groups}
         perfilId={perfilId}
         perfilNome={perfilNome}
+        perfilSlug={perfilSlug}
       />
     </div>
   );

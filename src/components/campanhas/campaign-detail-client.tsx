@@ -8,6 +8,8 @@ import GroupsTab from "./groups-tab";
 import PlatformsTab from "./platforms-tab";
 import CampaignSettings from "./campaign-settings";
 import RegrasTab from "./regras-tab";
+import EmAltaTab from "./em-alta-tab";
+import SEGMENTOS from "@/lib/em-alta/segmentos.json";
 import type { Numero } from "./perfil-saude";
 import type { Database } from "@/lib/types/database";
 
@@ -21,6 +23,7 @@ interface Props {
   initialGroups: CampaignGroup[];
   perfilId: string | null;
   perfilNome: string | null;
+  perfilSlug?: string | null;
   numeros?: Numero[];
   onChanged?: (c: Campaign) => void;
   onDelete?: () => void;
@@ -42,7 +45,7 @@ const FONTE: Record<string, string> = {
   enxoval: "Produtos de enxoval que os coletores e o Telegram trazem, filtrados por palavra (body, manta, kit berço, banheira…).",
 };
 
-export default function CampaignDetailClient({ campaign: initial, initialPhones, initialGroups, perfilId, numeros = [], onChanged, onDelete }: Props) {
+export default function CampaignDetailClient({ campaign: initial, initialPhones, initialGroups, perfilId, perfilSlug = null, numeros = [], onChanged, onDelete }: Props) {
   const [campaign, setCampaign] = useState(initial);
   const [phones, setPhones] = useState(initialPhones);
   const [activeTab, setActiveTab] = useState<TabId>("phones");
@@ -82,6 +85,9 @@ export default function CampaignDetailClient({ campaign: initial, initialPhones,
       </div>
 
       <CampaignSettings campaign={campaign} onSaved={handleSaved} onDelete={onDelete} />
+
+      {/* 01/12: o que está em alta no segmento do perfil (Google, ML, Amazon, Shopee), com a oferta pronta pra mandar pra fila */}
+      {perfilSlug && perfilSlug in SEGMENTOS && <EmAltaTab key={campaign.id} perfilSlug={perfilSlug} campaignId={campaign.id} />}
 
       {/* 26/Nov: regras de produto por campanha (categorias, cotas, marcas, filtros): mix, fraldas, cupons e enxoval */}
       {["geral", "fraldas", "cupons", "enxoval"].includes((campaign as unknown as { categoria?: string }).categoria ?? "geral") && (

@@ -1,0 +1,34 @@
+{
+  "ofertas-maternas": {
+    "nome": "Mãe e bebê",
+    "ml_categorias": ["MLB1384"],
+    "amazon": ["baby-products", "toys"],
+    "google": { "cat": 1374, "seeds": ["bebê", "fralda", "enxoval de bebê", "carrinho de bebê", "mamadeira"] },
+    "shopee": ["fralda", "enxoval bebê", "mamadeira", "body bebê", "brinquedo bebê"],
+    "ml_tag": "asofertasmaternas"
+  },
+  "ofertas-lar": {
+    "nome": "Casa",
+    "ml_categorias": ["MLB1574", "MLB5726"],
+    "amazon": ["home", "kitchen", "appliances"],
+    "google": { "cat": 11, "seeds": ["air fryer", "jogo de cama", "aspirador", "panela", "organizador"] },
+    "shopee": ["cozinha", "organizador casa", "jogo de cama", "limpeza casa", "decoração casa"],
+    "ml_tag": "mrnoflar"
+  },
+  "ofertas-mae": {
+    "nome": "Beleza e bem-estar",
+    "ml_categorias": ["MLB1246"],
+    "amazon": ["beauty", "hpc"],
+    "google": { "cat": 44, "seeds": ["perfume", "shampoo", "skincare", "maquiagem", "creatina"] },
+    "shopee": ["skincare", "perfume feminino", "maquiagem", "cabelo", "colágeno"],
+    "ml_tag": "mrnofmae"
+  },
+  "buscador-geek": {
+    "nome": "Geek e tecnologia",
+    "ml_categorias": ["MLB1648", "MLB1144", "MLB1000"],
+    "amazon": ["electronics", "videogames", "computers"],
+    "google": { "cat": 41, "seeds": ["fone bluetooth", "alexa", "ps5", "kindle", "smartwatch"] },
+    "shopee": ["fone bluetooth", "smartwatch", "carregador turbo", "controle gamer", "teclado mecânico"],
+    "ml_tag": "manualmanual20230331072922"
+  }
+}
