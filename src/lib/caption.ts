@@ -9,11 +9,13 @@
  *           🏷️Utilize o cupom: *COD*
  *           ✔️Selecione a opção "programe e poupe" / ✔️Confira o desconto na tela de pagamento / ...
  *           🚚 Frete Grátis c/ Amazon PRIME
- *           Link 🔗 link
+ *           🟠 AMAZON / Compre em: link
  * (31/Out: formato de texto da equipe, lido em 268 posts manuais 06–09/10: sem "(X% OFF)", sem aviso de cupom no
  *  post de produto, ✅ no nome, chamada em caixa alta em ~1 de cada 4, link na mesma linha.)
  * Cupom:    *🟡CUPOM LOJA 🟡*  +  🎟️ *COD* / regra  +  Resgate aqui 👇 link
  */
+
+import { lojaDoLink, nomeDaLoja, corDaLoja } from "./loja";
 
 export interface PromoMeta {
   prime_exclusive?: boolean;
@@ -252,7 +254,10 @@ export function buildMaternityCaption(offer: CaptionOffer, creative: string | nu
   if (fr) parts.push(fr);
   // aviso "cupons podem encerrar" fica só no post de CUPOM (a equipe não usava em produto; saía em 56% dos posts)
   if (offer.extra_text?.trim() && !isLegacyCouponExtra(offer.extra_text)) parts.push(offer.extra_text.trim());
-  parts.push(`Link 🔗 ${offer.affiliate_url || offer.url}`);
+  // 01/12 (Bruno): linha do link vira "🟠 AMAZON" + "Compre em: link" (loja nova = ⚪; sem loja = só "Compre em:")
+  const link = offer.affiliate_url || offer.url;
+  const lj = lojaDoLink(link, offer.platform, offer.url);
+  parts.push(`${lj ? `${corDaLoja(lj)} ${nomeDaLoja(lj)}\n` : ""}Compre em: ${link}`);
   parts.push(AVISOS_FIM[hash((offer.title || "") + "fim") % AVISOS_FIM.length]);
   return semLinkDeCanal(parts.join("\n\n"));
 }
