@@ -48,7 +48,10 @@ export default function EmAltaTab({ perfilSlug, campaignId }: { perfilSlug: stri
     (async () => {
       const r = await fetch(`/api/em-alta?perfil=${encodeURIComponent(perfilSlug)}`, { cache: "no-store" });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) setErro(j.error || "Não consegui carregar"); else setDados(j);
+      if (!r.ok) { setErro(j.error || "Não consegui carregar"); return; }
+      setDados(j);
+      // abre no destaque quando tem; senão em Tudo
+      if (!(j.itens ?? []).some((i: Item) => i.subindo_google && !i.fora)) setFiltro("tudo");
     })();
   }, [perfilSlug]);
 
