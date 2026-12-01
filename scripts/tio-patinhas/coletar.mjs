@@ -99,6 +99,9 @@ for (const r of amzMes) {
   if (!r.product_name || /^(others?|-|none|outros produtos.*)$/i.test(r.product_name)) m.amzOcultos += c;
 }
 for (const d of diario) if (d.fonte === "amazon" && /^mrnof/.test(d.tag)) M(d.dia.slice(0, 7)).amzGrupos += +d.comissao;
+// 01/Dez: o mês da Amazon vem do CSV por produto (atrasa); se a série por dia (painel da Amazon) somar mais, vale ela.
+{ const porMes = {}; for (const d of diario) if (d.fonte === "amazon" && d.tag === "manualdorec0c-20") porMes[d.dia.slice(0, 7)] = (porMes[d.dia.slice(0, 7)] || 0) + +d.comissao;
+  for (const m in mes) if ((porMes[m] || 0) > mes[m].amz) { mes[m].amzCsv = mes[m].amz; mes[m].amz = porMes[m]; } }
 const meses = Object.keys(mes).sort().map((m) => ({ mes: m, ...mes[m], total: mes[m].ml + mes[m].shp + mes[m].amz, shopeeIncompleto: m < "2026-08" }));
 
 // ── 3. médias técnicas (últimos 30 dias fechados) ───────────────────────────
@@ -239,6 +242,9 @@ fs.writeFileSync(path.join(dir, "ultimo.json"), JSON.stringify(saida, null, 1));
 const L = [];
 L.push(`TIO PATINHAS · Ofertas Maternas · gerado ${hoje} · dados desde ${inicio}`);
 L.push(`Última sync: ML ${ultimaSync.ml} · Shopee ${ultimaSync.shopee} · Amazon mês ${ultimaSync.amazon} · Amazon dia ${amzDiaUlt}`);
+// 01/Dez (Bruno: "sempre vem tudo quebrado, pela metade"): toda saída diz o que está fechado e o que NÃO é lido.
+{ const ontem = new Date(Date.now() - 3 * 3600e3 - 86400e3).toISOString().slice(0, 10); const st = (d) => (String(d || "").slice(0, 10) >= ontem ? "fechado até " + String(d).slice(0, 10) : "⚠️ PARADO em " + String(d || "?").slice(0, 10));
+  L.push(`COBERTURA: ML ${st(ultimaSync.ml)} · Shopee ${st(ultimaSync.shopee)} · Amazon por dia ${st(amzDiaUlt)} · SEM LEITURA de comissão: Magalu, Natura/Avon, Boticário/Karsten/Emma (Awin). Total abaixo = só ML + Shopee + Amazon.`); }
 L.push(`\n== SEMANAS (qui–qua, comissão CONTA INTEIRA; grupos = só o provado) ==`);
 for (const s of semanas) {
   L.push(`${s.semana}${s.parcial ? " (parcial)" : ""}${s.amzAte ? ` (Amazon até ${s.amzAte})` : ""} | total ${brl(s.total)} | ML ${brl(s.ml)} · Shopee ${brl(s.shp)} · Amazon ${brl(s.amz)} | grupos: ML ${brl(s.mlGrupos)} · Shopee ${brl(s.shpGrupos)} · Amazon ${brl(s.amzGrupos)} | posts (4 campanhas) ${s.posts} · cliques ${s.cliques} | Amazon conv ${pct(s.itensAmz, s.cliquesAmz)} | grupo #1: ${(postsSemana[s.semana] || []).filter((p) => p.origem === "manual").length} manuais · ${(postsSemana[s.semana] || []).filter((p) => p.origem === "painel").length} painel`);
