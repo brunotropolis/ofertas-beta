@@ -76,6 +76,16 @@ export async function POST(request: Request) {
   const amzDia = (amz?.[0] as { dia: string } | undefined)?.dia ?? null;
   if (!amzDia || amzDia < somaDias(hoje, -3)) alertas.push(`Venda da Amazon parada em ${amzDia ?? "nunca"} (abrir o Chrome do Manual logado nos Associados).`);
 
+  // (3b) lojas lidas pelo Chrome do Manual (tarefa diária vendas-lojas-sync): 3 dias sem leitura = avisar
+  for (const [fonte, nome] of [["magalu", "Magalu"], ["natura", "Natura"]] as const) {
+    const { data } = await db.from("affiliate_sales").select("synced_at").eq("source", fonte).order("synced_at", { ascending: false }).limit(1);
+    sync[fonte] = (data?.[0] as { synced_at: string } | undefined)?.synced_at ?? null;
+    if (horasDesde(sync[fonte]) > 72) alertas.push(`Venda da ${nome} sem leitura desde ${sync[fonte] ? brtDia(Date.parse(sync[fonte]!)) : "nunca"} (Chrome do Manual fechado ou deslogado).`);
+  }
+  const { data: aw } = await db.from("afiliado_etiquetas_diario").select("dia").eq("fonte", "awin").order("dia", { ascending: false }).limit(1);
+  sync.awin = (aw?.[0] as { dia: string } | undefined)?.dia ?? null;
+  if (!sync.awin || sync.awin < somaDias(hoje, -3)) alertas.push(`Awin sem leitura desde ${sync.awin ?? "nunca"}.`);
+
   // (4) venda de anteontem contra a mediana do mesmo dia da semana (4 semanas antes)
   const desde = somaDias(anteontem, -28);
   type Venda = { source: string; sold_at: string; commission: number | null; status: string | null };

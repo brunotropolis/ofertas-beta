@@ -60,6 +60,8 @@ const [ml, shp, amzMes, diario, camps, grupos, cliques] = await Promise.all([
   all(`grupos_resumo_diario?select=dia,grupos,vagas,pessoas_unicas,entraram,sairam&perfil_id=eq.${PERFIL}&order=dia`),
   all(`link_cliques?select=grupo,slug,clicked_at&bot=eq.false&clicked_at=gte.${somaDias(hoje, -7 * SEMANAS)}`),
 ]);
+// 01/Dez: Magalu (Influenciador), Natura/Avon (Minha Loja) e Awin (API), gravadas por scripts/leitor-lojas/gravar.mjs
+const outras = await all(`affiliate_sales?select=source,sold_at,commission,status,synced_at&source=in.(magalu,natura,awin)&sold_at=gte.${inicio}`);
 const posts = await rpc("inicio_resumo", { p_campaigns: camps.map((c) => c.id), p_since: inicio + "T03:00:00Z" });
 const ultimaSync = Object.fromEntries(await Promise.all(["ml", "shopee", "amazon"].map(async (s) => {
   const r = await (await fetch(`${U}/rest/v1/affiliate_sales?select=synced_at&source=eq.${s}&order=synced_at.desc&limit=1`, { headers: H })).json();
@@ -69,7 +71,7 @@ const amzDiaUlt = diario.filter((d) => d.fonte === "amazon" && d.tag === "manual
 
 // ── 1. semanas (qui–qua) ────────────────────────────────────────────────────
 const sem = {};
-const S = (d) => (sem[quinta(d)] ||= { ml: 0, shp: 0, amz: 0, mlGrupos: 0, shpGrupos: 0, amzGrupos: 0, posts: 0, cliques: 0, gmvMl: 0, gmvShp: 0, vendasMl: 0, pedShp: 0, itensAmz: 0, cliquesAmz: 0 });
+const S = (d) => (sem[quinta(d)] ||= { out: 0, magalu: 0, natura: 0, awin: 0, ml: 0, shp: 0, amz: 0, mlGrupos: 0, shpGrupos: 0, amzGrupos: 0, posts: 0, cliques: 0, gmvMl: 0, gmvShp: 0, vendasMl: 0, pedShp: 0, itensAmz: 0, cliquesAmz: 0 });
 for (const r of ml) if (!cancel(r.status)) { const s = S(diaBRT(r.sold_at)); s.ml += +r.commission || 0; s.gmvMl += +r.gross_value || 0; s.vendasMl++; }
 const shpGrupo = (r) => /^\d+-[mfce]/.test(r.utm || "") || r.sale_type === "WhatsApp";
 for (const r of shp) if (!cancel(r.status)) { const s = S(diaBRT(r.sold_at)); s.shp += +r.commission || 0; s.gmvShp += +r.gross_value || 0; s.pedShp++; if (shpGrupo(r)) s.shpGrupos += +r.commission || 0; }
@@ -79,10 +81,11 @@ for (const d of diario) {
   // Amazon por ID de campanha (mrnof*-20), lido da tabela da página por dia desde 30/Out; já está DENTRO do total da loja
   if (d.fonte === "amazon" && /^mrnof/.test(d.tag)) { S(d.dia).amzGrupos += +d.comissao; }
 }
+for (const r of outras) if (!cancel(r.status)) { const s = S(diaBRT(r.sold_at)); s.out += +r.commission || 0; s[r.source] += +r.commission || 0; }
 for (const p of Array.isArray(posts) ? posts : []) S(p.dia).posts += +p.posts;
 for (const c of cliques) S(diaBRT(c.clicked_at)).cliques++;
 const semanas = Object.keys(sem).sort().filter((w) => w >= quinta(somaDias(hoje, -7 * SEMANAS))).map((w) => {
-  const s = sem[w], total = s.ml + s.shp + s.amz, fim = somaDias(w, 6);
+  const s = sem[w], total = s.ml + s.shp + s.amz + s.out, fim = somaDias(w, 6);
   return { semana: w, ate: fim, parcial: fim >= hoje, amzAte: amzDiaUlt && amzDiaUlt < fim ? amzDiaUlt : null, ...s, total };
 });
 const fechadas = semanas.filter((s) => !s.parcial);
@@ -90,7 +93,7 @@ const media = (n) => { const a = fechadas.slice(-n); return a.length ? a.reduce(
 
 // ── 2. meses (conta inteira) ────────────────────────────────────────────────
 const mes = {};
-const M = (m) => (mes[m] ||= { ml: 0, shp: 0, amz: 0, gmvMl: 0, gmvShp: 0, gmvAmz: 0, vendasMl: 0, cancMl: 0, pedShp: 0, cancShp: 0, itensAmz: 0, cliquesAmz: 0, amzOcultos: 0, amzGrupos: 0 });
+const M = (m) => (mes[m] ||= { out: 0, magalu: 0, natura: 0, awin: 0, ml: 0, shp: 0, amz: 0, gmvMl: 0, gmvShp: 0, gmvAmz: 0, vendasMl: 0, cancMl: 0, pedShp: 0, cancShp: 0, itensAmz: 0, cliquesAmz: 0, amzOcultos: 0, amzGrupos: 0 });
 for (const r of ml) { const m = M(diaBRT(r.sold_at).slice(0, 7)); if (cancel(r.status)) m.cancMl++; else { m.ml += +r.commission || 0; m.gmvMl += +r.gross_value || 0; m.vendasMl++; } }
 for (const r of shp) { const m = M(diaBRT(r.sold_at).slice(0, 7)); if (cancel(r.status)) m.cancShp++; else { m.shp += +r.commission || 0; m.gmvShp += +r.gross_value || 0; m.pedShp++; } }
 for (const r of amzMes) {
@@ -98,11 +101,12 @@ for (const r of amzMes) {
   m.amz += c; m.gmvAmz += +r.gross_value || 0; m.itensAmz += +r.units || 0; m.cliquesAmz += +r.clicks || 0;
   if (!r.product_name || /^(others?|-|none|outros produtos.*)$/i.test(r.product_name)) m.amzOcultos += c;
 }
+for (const r of outras) if (!cancel(r.status)) { const m = M(diaBRT(r.sold_at).slice(0, 7)); m.out += +r.commission || 0; m[r.source] += +r.commission || 0; }
 for (const d of diario) if (d.fonte === "amazon" && /^mrnof/.test(d.tag)) M(d.dia.slice(0, 7)).amzGrupos += +d.comissao;
 // 01/Dez: o mês da Amazon vem do CSV por produto (atrasa); se a série por dia (painel da Amazon) somar mais, vale ela.
 { const porMes = {}; for (const d of diario) if (d.fonte === "amazon" && d.tag === "manualdorec0c-20") porMes[d.dia.slice(0, 7)] = (porMes[d.dia.slice(0, 7)] || 0) + +d.comissao;
   for (const m in mes) if ((porMes[m] || 0) > mes[m].amz) { mes[m].amzCsv = mes[m].amz; mes[m].amz = porMes[m]; } }
-const meses = Object.keys(mes).sort().map((m) => ({ mes: m, ...mes[m], total: mes[m].ml + mes[m].shp + mes[m].amz, shopeeIncompleto: m < "2026-08" }));
+const meses = Object.keys(mes).sort().map((m) => ({ mes: m, ...mes[m], total: mes[m].ml + mes[m].shp + mes[m].amz + mes[m].out, shopeeIncompleto: m < "2026-08" }));
 
 // ── 3. médias técnicas (últimos 30 dias fechados) ───────────────────────────
 const d30 = somaDias(hoje, -30);
@@ -244,15 +248,17 @@ L.push(`TIO PATINHAS · Ofertas Maternas · gerado ${hoje} · dados desde ${inic
 L.push(`Última sync: ML ${ultimaSync.ml} · Shopee ${ultimaSync.shopee} · Amazon mês ${ultimaSync.amazon} · Amazon dia ${amzDiaUlt}`);
 // 01/Dez (Bruno: "sempre vem tudo quebrado, pela metade"): toda saída diz o que está fechado e o que NÃO é lido.
 { const ontem = new Date(Date.now() - 3 * 3600e3 - 86400e3).toISOString().slice(0, 10); const st = (d) => (String(d || "").slice(0, 10) >= ontem ? "fechado até " + String(d).slice(0, 10) : "⚠️ PARADO em " + String(d || "?").slice(0, 10));
-  L.push(`COBERTURA: ML ${st(ultimaSync.ml)} · Shopee ${st(ultimaSync.shopee)} · Amazon por dia ${st(amzDiaUlt)} · SEM LEITURA de comissão: Magalu, Natura/Avon, Boticário/Karsten/Emma (Awin). Total abaixo = só ML + Shopee + Amazon.`); }
+  const ult = (src) => outras.filter((r) => r.source === src).map((r) => r.synced_at).sort().at(-1) || null; const awinLida = diario.filter((d) => d.fonte === "awin").map((d) => d.dia).sort().at(-1) || null;
+  const st3 = (d) => (d && String(d).slice(0, 10) >= somaDias(hoje, -3) ? "lido em " + diaBRT(d) : "⚠️ SEM LEITURA desde " + (d ? diaBRT(d) : "nunca"));
+  L.push(`COBERTURA: ML ${st(ultimaSync.ml)} · Shopee ${st(ultimaSync.shopee)} · Amazon por dia ${st(amzDiaUlt)} · Magalu ${st3(ult("magalu"))} · Natura ${st3(ult("natura"))} · Awin ${awinLida ? "lido em " + awinLida : "⚠️ nunca lido"}. Magalu só tem dado desde 12/09/2026 e Natura desde 10/11/2026.`); }
 L.push(`\n== SEMANAS (qui–qua, comissão CONTA INTEIRA; grupos = só o provado) ==`);
 for (const s of semanas) {
-  L.push(`${s.semana}${s.parcial ? " (parcial)" : ""}${s.amzAte ? ` (Amazon até ${s.amzAte})` : ""} | total ${brl(s.total)} | ML ${brl(s.ml)} · Shopee ${brl(s.shp)} · Amazon ${brl(s.amz)} | grupos: ML ${brl(s.mlGrupos)} · Shopee ${brl(s.shpGrupos)} · Amazon ${brl(s.amzGrupos)} | posts (4 campanhas) ${s.posts} · cliques ${s.cliques} | Amazon conv ${pct(s.itensAmz, s.cliquesAmz)} | grupo #1: ${(postsSemana[s.semana] || []).filter((p) => p.origem === "manual").length} manuais · ${(postsSemana[s.semana] || []).filter((p) => p.origem === "painel").length} painel`);
+  L.push(`${s.semana}${s.parcial ? " (parcial)" : ""}${s.amzAte ? ` (Amazon até ${s.amzAte})` : ""} | total ${brl(s.total)} | ML ${brl(s.ml)} · Shopee ${brl(s.shp)} · Amazon ${brl(s.amz)}${s.out ? ` · Magalu ${brl(s.magalu)} · Natura ${brl(s.natura)}` : ""} | grupos: ML ${brl(s.mlGrupos)} · Shopee ${brl(s.shpGrupos)} · Amazon ${brl(s.amzGrupos)} | posts (4 campanhas) ${s.posts} · cliques ${s.cliques} | Amazon conv ${pct(s.itensAmz, s.cliquesAmz)} | grupo #1: ${(postsSemana[s.semana] || []).filter((p) => p.origem === "manual").length} manuais · ${(postsSemana[s.semana] || []).filter((p) => p.origem === "painel").length} painel`);
   for (const e of eventosDaSemana(s.semana)) L.push(`    ↳ ${e.data}${e.ate ? "→" + e.ate : ""} [${e.tipo}] ${e.o_que}`);
 }
 L.push(`Média 4 sem ${brl(media(4))} · 8 sem ${brl(media(8))} · régua manual ${brl(REGUA_MANUAL_SEMANA)}`);
 L.push(`\n== MESES (conta inteira) ==`);
-for (const m of meses) L.push(`${m.mes} | total ${brl(m.total)}${m.shopeeIncompleto ? " (sem Shopee completa)" : ""} | ML ${brl(m.ml)} (${m.vendasMl} vendas, ${m.cancMl} canc) · Shopee ${brl(m.shp)} (${m.pedShp} itens) · Amazon ${brl(m.amz)} (${m.itensAmz} itens, ocultos ${brl(m.amzOcultos)}, IDs grupos ${brl(m.amzGrupos)}) | vendido ML ${brl(m.gmvMl)} · Shopee ${brl(m.gmvShp)} · Amazon ${brl(m.gmvAmz)}`);
+for (const m of meses) L.push(`${m.mes} | total ${brl(m.total)}${m.shopeeIncompleto ? " (sem Shopee completa)" : ""} | ML ${brl(m.ml)} (${m.vendasMl} vendas, ${m.cancMl} canc) · Shopee ${brl(m.shp)} (${m.pedShp} itens) · Amazon ${brl(m.amz)} (${m.itensAmz} itens, ocultos ${brl(m.amzOcultos)}, IDs grupos ${brl(m.amzGrupos)})${m.out ? ` · Magalu ${brl(m.magalu)} · Natura ${brl(m.natura)} · Awin ${brl(m.awin)}` : ""} | vendido ML ${brl(m.gmvMl)} · Shopee ${brl(m.gmvShp)} · Amazon ${brl(m.gmvAmz)}`);
 const md = medias;
 L.push(`\n== MÉDIAS (${md.janela}) ==`);
 L.push(`ML: ${brl(md.ml.comissao)} · ${md.ml.vendas} vendas · R$ ${md.ml.porVenda.toFixed(2)}/venda · taxa ${(100 * md.ml.taxa).toFixed(1)}% · ticket ${brl(md.ml.ticket)} · cancel ${(100 * md.ml.cancelamento).toFixed(1)}% · indireta ${pct(md.ml.indireta, 1)}`);
