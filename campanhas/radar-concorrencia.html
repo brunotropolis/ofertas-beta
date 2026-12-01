@@ -1,0 +1,222 @@
+<title>Radar dos Grupos de Oferta</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: coluna única de leitura; blocos = fonte > ritmo > legenda > o que falta pra nós. Cor por quem: terceiros (tinta) x nós (coral). */
+:root{
+  --bg:#f6f7f4; --surface:#ffffff; --ink:#1d2421; --muted:#5d6862; --line:#dde2dc;
+  --them:#2f6f5e; --them-soft:#d9ebe4; --us:#d9573b; --us-soft:#f8ded6; --canal:#7a8f3a;
+  --display:"Bricolage Grotesque",system-ui,sans-serif; --body:"Figtree",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#121614; --surface:#1a201d; --ink:#e7ece8; --muted:#9aa69f; --line:#2b3430;
+  --them:#6fc3a8; --them-soft:#1f3a31; --us:#ff8a6c; --us-soft:#43261e; --canal:#b4c766; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121614; --surface:#1a201d; --ink:#e7ece8; --muted:#9aa69f; --line:#2b3430;
+  --them:#6fc3a8; --them-soft:#1f3a31; --us:#ff8a6c; --us-soft:#43261e; --canal:#b4c766; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55}
+.wrap{max-width:880px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:40px 64px;display:flex;flex-direction:column;gap:44px}
+h1,h2{font-family:var(--display);text-wrap:balance;margin:0;line-height:1.1}
+h1{font-size:clamp(30px,5vw,46px);font-weight:800;letter-spacing:-.02em}
+h2{font-size:24px;font-weight:600}
+.eyebrow{font:600 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+p{margin:0;max-width:66ch}
+.lead{font-size:18px;color:var(--muted)}
+section{display:flex;flex-direction:column;gap:16px}
+.fontes{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.fonte{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.fonte b{font-family:var(--display);font-size:28px;font-weight:800}
+.fonte span{color:var(--muted);font-size:14px}
+.tag{display:inline-block;font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:99px}
+.t-them{background:var(--them-soft);color:var(--them)} .t-us{background:var(--us-soft);color:var(--us)}
+.tablebox{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:560px;font-size:15px}
+th,td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--line)}
+th{font:600 12px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+td.n{font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right}
+th.n{text-align:right}
+td.us{color:var(--us);font-weight:600}
+tr:last-child td{border-bottom:0}
+.chart{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;overflow-x:auto}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.gap{display:flex;flex-direction:column;gap:14px;counter-reset:g}
+.item{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--us);border-radius:10px;padding:16px 18px;display:grid;grid-template-columns:1fr auto;gap:6px 18px;align-items:start}
+.item h3{margin:0;font-family:var(--display);font-size:19px;font-weight:600}
+.item p{grid-column:1/-1;color:var(--muted);font-size:15px}
+.vs{font:600 14px var(--mono);white-space:nowrap;text-align:right}
+.vs .a{color:var(--them)} .vs .b{color:var(--us)}
+.ex{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.post{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.post .who{font:600 12px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.post pre{margin:0;white-space:pre-wrap;word-break:break-word;font:14px/1.45 var(--body);color:var(--ink)}
+.post .why{font-size:13px;color:var(--them);font-weight:600}
+.note{font-size:14px;color:var(--muted);border-top:1px solid var(--line);padding-top:14px}
+ul.plain{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;max-width:70ch}
+</style>
+
+<div class="wrap">
+  <header style="display:flex;flex-direction:column;gap:12px">
+    <span class="eyebrow">Ofertas Maternas · leitura dos grupos de terceiros · 25/11/2026</span>
+    <h1>O que os grupos de oferta dos outros fazem</h1>
+    <p class="lead">3.208 posts de 13 grupos e canais de afiliados que os nossos números acompanham, comparados com 289 posts dos nossos grupos (Maternas #1, Lar e Mãe). Só leitura: nada foi mudado.</p>
+  </header>
+
+  <section>
+    <span class="eyebrow">De onde veio</span>
+    <div class="fontes">
+      <div class="fonte"><span class="tag t-them">grupos de mães</span><b>993</b><span>6 grupos (#20 Promobabykids, Promos da Hellen, AR Promos, #MamãeDicas, Livros Infantis, Liquida Baby). Leitores Rafael e Lucas, 24 e 25/11.</span></div>
+      <div class="fonte"><span class="tag t-them">grupo Espia</span><b>88</b><span>Achadinhos #73 da Espia de Ofertinhas, pelo 4952. Dia 25/11.</span></div>
+      <div class="fonte"><span class="tag t-them">canais</span><b>2.127</b><span>Pelando, PROMOSAM, Pack de Ofertas, Ofertas Gamer, Pokémon TCG, Promos Melted. Entre 18 e 24/11.</span></div>
+      <div class="fonte"><span class="tag t-us">nossos</span><b>289</b><span>Maternas #1 (22 a 25/11) e os grupos Lar e Mãe (24 e 25/11).</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Lado a lado</h2>
+    <div class="tablebox"><table>
+      <thead><tr><th>O que medi</th><th class="n">Grupos deles</th><th class="n">Canais deles</th><th class="n">Nossos</th></tr></thead>
+      <tbody>
+        <tr><td>Posts por dia (por grupo, mediana)</td><td class="n">~120 a 590</td><td class="n">~55 a 150</td><td class="n us">~70</td></tr>
+        <tr><td>Loja que mais aparece</td><td class="n">Amazon e Shopee</td><td class="n">Mercado Livre (53%)</td><td class="n us">Mercado Livre</td></tr>
+        <tr><td>Preço mediano do post</td><td class="n">R$ 40</td><td class="n">R$ 89</td><td class="n us">R$ 42</td></tr>
+        <tr><td>Desconto mediano (De/Por)</td><td class="n">50%</td><td class="n">49%</td><td class="n us">33%</td></tr>
+        <tr><td>Tem "De" riscado</td><td class="n">75%</td><td class="n">50%</td><td class="n us">70%</td></tr>
+        <tr><td>Tem cupom</td><td class="n">44%</td><td class="n">33%</td><td class="n us">35%</td></tr>
+        <tr><td>Fala de frete</td><td class="n">19%</td><td class="n">0%</td><td class="n us">53%</td></tr>
+        <tr><td>Frase de benefício ou descrição antes do preço</td><td class="n">70%</td><td class="n">39%</td><td class="n us">5%</td></tr>
+        <tr><td>Aviso "pode acabar a qualquer momento"</td><td class="n">48%</td><td class="n">5%</td><td class="n us">10%</td></tr>
+        <tr><td>Chamada pra mais ofertas, grupo ou vitrine</td><td class="n">25%</td><td class="n">7%</td><td class="n us">0%</td></tr>
+        <tr><td>Link com domínio próprio do criador</td><td class="n">28%</td><td class="n">22%</td><td class="n us">0%</td></tr>
+        <tr><td>Tamanho do texto (caracteres, mediana)</td><td class="n">372</td><td class="n">178</td><td class="n us">214</td></tr>
+        <tr><td>Emojis por post</td><td class="n">5,8</td><td class="n">3,7</td><td class="n us">5,1</td></tr>
+        <tr><td>Posts por produto (repetição)</td><td class="n">1,3</td><td class="n">1,1</td><td class="n us">1,7</td></tr>
+        <tr><td>Selo de anúncio ("publi", "#anúncio")</td><td class="n">2%</td><td class="n">52%</td><td class="n us">0%</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>Horário: eles seguem à noite, nós paramos às 19h</h2>
+    <p>Parte de cada dia por hora (horário de Brasília). Os grupos postam em rajadas (8h a 12h, um bloco forte às 16h e outro às 20h). Os canais vão até a meia-noite.</p>
+    <div class="chart">
+      <div class="legend"><span><i style="background:var(--them)"></i>grupos deles</span><span><i style="background:var(--canal)"></i>canais deles</span><span><i style="background:var(--us)"></i>nossos</span></div>
+      <svg id="horas" viewBox="0 0 760 230" role="img" aria-label="Distribuição de posts por hora" style="width:100%;min-width:520px;height:auto;display:block;margin-top:10px"></svg>
+    </div>
+  </section>
+
+  <section>
+    <h2>O que eles fazem e nós não</h2>
+    <div class="gap">
+      <div class="item"><h3>Uma frase de benefício antes do preço</h3><div class="vs"><span class="a">70%</span> × <span class="b">5%</span></div>
+        <p>O post abre com uma manchete em caixa alta que fala do uso ("ALIMENTAÇÃO TRANQUILA E CONFORTÁVEL PARA O SEU BEBÊ", "PASSEIOS TRANQUILOS E SEGUROS COM SEU PEQUENO") ou com uma linha de dor ("Frizz voltando logo depois da lavagem…"). Nosso post abre com "BAIXOUUUU" e vai direto pro nome do produto.</p></div>
+      <div class="item"><h3>Postam à noite</h3><div class="vs"><span class="a">20h–23h</span> × <span class="b">nada</span></div>
+        <p>Nos grupos deles, 7% dos posts saem entre 20h e 23h. Nos canais, 14% saem entre 20h e meia-noite. Os nossos terminam às 19h.</p></div>
+      <div class="item"><h3>Chamam pra mais ofertas no fim do post</h3><div class="vs"><span class="a">25%</span> × <span class="b">0%</span></div>
+        <p>"+ ofertas: [link da vitrine]" em quase todo post do Promobabykids. "Link 🔗 grupo com vagas ⤵️" em 99% do AR Promos. O Pokémon TCG assina todo post com o link do canal. Cada post vira porta pra outro grupo ou pra vitrine.</p></div>
+      <div class="item"><h3>Link no domínio do próprio criador</h3><div class="vs"><span class="a">28%</span> × <span class="b">0%</span></div>
+        <p>helainevieira.com.br (434 links), meli.mamaedicas.com.br, pelando.promo, lp.promosam.com.br. O link carrega a marca e mede o clique. Nós voltamos ao link direto da loja em 04/11, por decisão.</p></div>
+      <div class="item"><h3>Dizem a loja e avisam que pode acabar</h3><div class="vs"><span class="a">48%</span> × <span class="b">10%</span></div>
+        <p>"Compre aqui no Mercado Livre 👇" (25% dos posts de grupo) e "❌ A promoção pode acabar a qualquer momento!" (48%). A Hellen ainda mostra o preço da recorrência da Amazon ("🔄 Ou R$ 33,98 na recorrência", 9% dos posts de grupo).</p></div>
+    </div>
+    <p class="note">Onde já fazemos mais que eles: falamos de frete em 53% dos posts (eles 19%) e mostramos preço por unidade nas fraldas (16%, eles quase nunca). Onde repetimos mais: 1,7 post por produto contra 1,3 nos grupos deles. É o efeito dos campeões.</p>
+  </section>
+
+  <section>
+    <h2>Posts reais</h2>
+    <p>Um exemplo típico de cada fonte. Links trocados por [link], sem telefone.</p>
+    <div class="ex">
+      <div class="post"><span class="who">#20 Promobabykids · 467 posts/dia</span><pre>ALIMENTAÇÃO TRANQUILA E CONFORTÁVEL PARA O SEU BEBÊ
+
+Philips Avent Petala mamadeira 125ml cor transparente
+
+✅por R$ 54,60 😳
+
+Compre aqui no Mercado Livre 👇 [link]
+
+❌ *A promoção pode acabar a qualquer momento!*
++ ofertas: [link]</pre><span class="why">Manchete de benefício, loja nomeada, urgência, vitrine</span></div>
+      <div class="post"><span class="who">Promos da Hellen · enxoval</span><pre>*OLHEM ESSE SUPER PRECINHO 😱🔥*
+
+💕 Fralda Turma da Mônica Baby Mega M 50 Unidades
+
+❌De: ~R$ 50,04~
+✅ Por: *R$ 35,77*
+🔄 Ou: *R$ 33,98* na recorrência.
+
+🔗 *Link de COMPRA:*
+[link]</pre><span class="why">Preço da recorrência da Amazon como 2º preço</span></div>
+      <div class="post"><span class="who">Espia de Ofertinhas · Achadinhos #73</span><pre>*Kit Color Wow Dream Smooth Anti-Frizz com Shampoo*
+
+Frizz voltando logo depois da lavagem. Esse kit controla o frizz e deixa o cabelo com efeito de vidro 😱
+
+*POR* R$ 177,29
+ou 6x de R$34,54
+
+*USE O CUPOM: COLORWOW30*
+
+~custa R$ 296,13~
+
+*COMPRE AQUI* [link]</pre><span class="why">Linha de dor, parcelado, "custa" no fim</span></div>
+      <div class="post"><span class="who">AR Promos e Dicas · Amazon</span><pre>*16% OFF😱* *CORREEE QUE É PHILCOOOO 🔥🔥🔥*
+> 🩷 Ar Condicionado Split Inverter Eco Philco 30000 BTU/h
+
+~De: R$ 4774,63~ ❌
+⭐ *Por: R$ 3999,00* 🔥
+
+*COMPRE AQUI* ➡️ [link]
+
+💕*Link 🔗 grupo com vagas* ⤵️
+[link]</pre><span class="why">% OFF no topo e convite pro grupo em todo post</span></div>
+      <div class="post"><span class="who">Pack de Ofertas · canal</span><pre>*COLCHÃO CASAL EMMA BASICS 17CM 🛏️*
+
+~de R$1.159~ por ~R$949~
+   COM CUPOM 🔥*R$849*🔥
+🏷️ cupom: *MOVEIS100*
+
+😽 _100 noites pra testar e descobrir que seu sono merecia esse colchão!!_
+
+👉 [link] • publi</pre><span class="why">Escada de preço (De > Por > com cupom) e frase de humor</span></div>
+      <div class="post"><span class="who">Nosso · Ofertas Maternas #1</span><pre>🔥BAIXOUUUU🔥
+
+*✅ Gel Adesivo Vacina e Febre para Alívio do Incômodo Vacinação Compressa Refrescante Buba*
+
+*Por: R$ 22,79*
+
+🏷️Utilize o cupom: *AVANT25*
+_(25% OFF acima de R$0 (máx R$145))_
+
+🚚 Frete grátis
+
+Link 🔗 [link]</pre><span class="why" style="color:var(--us)">Sem frase de uso, sem chamada pra mais ofertas</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Limites desta leitura</h2>
+    <ul class="plain">
+      <li>Os grupos de mães entraram há pouco: só tem 1 a 2 dias de cada (o WhatsApp não mostra histórico pra quem acabou de entrar). Os canais cobrem 6 dias. É semana de Black, então o volume e os descontos estão acima do normal.</li>
+      <li>Não dá pra ver reação nem resposta: quem só lê não recebe essa informação. Não sei qual estilo vende mais, só qual eles usam.</li>
+      <li>"Frase de benefício" e "chamada pra mais ofertas" foram contadas por padrão de texto. É aproximado, mas a diferença é grande demais pra ser erro de contagem.</li>
+      <li>A fila de entrada dos leitores segue andando (4 grupos novos por dia). Com uma semana de dados dá pra refazer com mais confiança.</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+(function(){
+  var g=[0,0,0,0,0,0,0.1,1.3,9.9,7.9,8.1,10.9,14.7,5.1,5.5,5.1,10.2,8,3.8,2.2,4.8,2.2,0.2,0],
+      c=[3.4,0.7,0.2,0,0,0.8,0.1,3.1,5.8,10.6,7.4,6.2,8.2,6.6,4.8,4.4,6.6,5.8,5.5,6.1,5.9,3.6,2.8,1.5],
+      n=[0,0,0,0,0,0,0,0,11.8,10.7,10,8.7,9.3,8.3,8.3,8.3,9.3,8,5.9,1.4,0,0,0,0];
+  var svg=document.getElementById('horas'),NS='http://www.w3.org/2000/svg';
+  var L=40,T=10,W=700,H=180,max=15,bw=W/24;
+  function el(t,a,txt){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;svg.appendChild(e);return e;}
+  [0,5,10,15].forEach(function(v){var y=T+H-(v/max)*H;el('line',{x1:L,x2:L+W,y1:y,y2:y,stroke:'var(--line)','stroke-width':1});el('text',{x:L-8,y:y+4,'text-anchor':'end','font-size':11,fill:'var(--muted)','font-family':'JetBrains Mono, monospace'},v+'%');});
+  var series=[[g,'var(--them)',0],[c,'var(--canal)',1],[n,'var(--us)',2]],sw=(bw-6)/3;
+  for(var h=0;h<24;h++){
+    series.forEach(function(s){var v=s[0][h],hh=(v/max)*H;el('rect',{x:L+h*bw+3+s[2]*sw,y:T+H-hh,width:sw-1,height:Math.max(hh,0),fill:s[1],rx:1.5});});
+    if(h%2===0)el('text',{x:L+h*bw+bw/2,y:T+H+18,'text-anchor':'middle','font-size':11,fill:'var(--muted)','font-family':'JetBrains Mono, monospace'},h+'h');
+  }
+})();
+</script>

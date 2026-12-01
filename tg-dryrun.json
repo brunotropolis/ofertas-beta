@@ -1,0 +1,236 @@
+[
+ {
+  "source": "telegram",
+  "source_channel": "@promocaozinha",
+  "kind": "produto",
+  "perfil": "ofertas-maternas",
+  "source_ref": "tg_amazon_B0DWYJMD7Q_20261126",
+  "platform": "amazon",
+  "url": "https://www.amazon.com.br/dp/B0DWYJMD7Q",
+  "affiliate_url": "https://www.amazon.com.br/dp/B0DWYJMD7Q?tag=manualdorec0c-20",
+  "title": "Fralda Pampers Premium Care G com 94 Unidades",
+  "price_current": 136.88,
+  "price_original": null,
+  "image_url": "https://m.media-amazon.com/images/I/51JeVwZ+5TL._SL500_.jpg",
+  "coupon_code": null,
+  "extra_text": null,
+  "coupon_meta": {
+   "post": "https://t.me/promocaozinha/73309",
+   "foto": "loja"
+  },
+  "promo_meta": {
+   "programe_poupe": true,
+   "unit_price": 1.46,
+   "amazon_seller": false,
+   "checked_at": "2026-11-27T01:56:46.603Z"
+  }
+ },
+ {
+  "source": "telegram",
+  "source_channel": "@promocaozinha",
+  "kind": "produto",
+  "perfil": "ofertas-maternas",
+  "source_ref": "tg_amazon_B0848FMW1W_20261126",
+  "platform": "amazon",
+  "url": "https://www.amazon.com.br/dp/B0848FMW1W",
+  "affiliate_url": "https://www.amazon.com.br/dp/B0848FMW1W?tag=manualdorec0c-20",
+  "title": "M com 124 (1,14 por unidade):",
+  "price_current": 141.82,
+  "price_original": 182.48,
+  "image_url": "https://m.media-amazon.com/images/I/510Yg-3wpDL._SL500_.jpg",
+  "coupon_code": null,
+  "extra_text": null,
+  "coupon_meta": {
+   "post": "https://t.me/promocaozinha/73311",
+   "foto": "loja"
+  },
+  "promo_meta": {
+   "unit_price": 1.14,
+   "amazon_seller": true,
+   "checked_at": "2026-11-27T01:56:48.706Z"
+  }
+ },
+ {
+  "source": "telegram",
+  "source_channel": "@promocaozinha",
+  "kind": "produto",
+  "perfil": "ofertas-maternas",
+  "source_ref": "tg_ml_https://www.mercadolivre.com.br/fralda-protect-sec-xg-com-66-unidades-personal/up/MLBU2284260507_20261126",
+  "platform": "ml",
+  "url": "https://www.mercadolivre.com.br/fralda-protect-sec-xg-com-66-unidades-personal/up/MLBU2284260507",
+  "affiliate_url": "https://meli.la/2cAfHNd",
+  "title": "Fralda Personal Baby Protect&Sec XG com 66",
+  "price_current": 35.28,
+  "price_original": null,
+  "image_url": "https://http2.mlstatic.com/D_813188-MLA79853571321_102024-O.jpg",
+  "coupon_code": "NDCNHS78",
+  "extra_text": null,
+  "coupon_meta": {
+   "post": "https://t.me/promocaozinha/73314",
+   "foto": "loja",
+   "codes": [
+    "NDCNHS78"
+   ]
+  },
+  "promo_meta": {
+   "vendido_por": "Loja Oficial Personal Baby"
+  }
+ },
+ {
+  "source": "telegram",
+  "source_channel": "@promocaozinha",
+  "kind": "produto",
+  "perfil": "ofertas-maternas",
+  "source_ref": "tg_shopee_23293882215_20261126",
+  "platform": "shopee",
+  "url": "https://shopee.com.br/product/893869193/23293882215",
+  "affiliate_url": "https://s.shopee.com.br/4fy6McG2QE",
+  "title": "Lenços Umedecidos Pampers Aroma de Aloe Vera 192 Unidades",
+  "price_current": 29.59,
+  "price_original": null,
+  "image_url": "https://cf.shopee.com.br/file/sg-11134201-8257x-mvzogdxcakufd2",
+  "coupon_code": null,
+  "extra_text": null,
+  "coupon_meta": {
+   "post": "https://t.me/promocaozinha/73315",
+   "foto": "loja"
+  },
+  "promo_meta": null
+ },
+ {
+  "source": "telegram",
+  "source_channel": "@promocaozinha",
+  "kind": "produto",
+  "perfil": "ofertas-maternas",
+  "source_ref": "tg_shopee_21764860467_20261126",
+  "platform": "shopee",
+  "url": "https://shopee.com.br/product/893869193/21764860467",
+  "affiliate_url": "https://s.shopee.com.br/1LheOUfvbr",
+  "title": "Lenços Umedecidos Pampers Higiene Completa 192 Unidades",
+  "price_current": 29.59,
+  "price_original": null,
+  "image_url": "https://cf.shopee.com.br/file/sg-11134201-825a4-mw0aws0uiubqf6",
+  "coupon_code": null,
+  "extra_text": null,
+  "coupon_meta": {
+   "post": "https://t.me/promocaozinha/73316",
+   "foto": "loja"
+  },
+  "promo_meta": null
+ },
+ {
+  "source": "telegram",
+  "source_channel": "@promocaozinha",
+  "kind": "produto",
+  "perfil": "ofertas-maternas",
+  "source_ref": "tg_shopee_58212255445_20261126",
+  "platform": "shopee",
+  "url": "https://shopee.com.br/product/893869193/58212255445",
+  "affiliate_url": "https://s.shopee.com.br/6VPkXzn8dX",
+  "title": "Fralda Pampers Pants Ajuste Total",
+  "price_current": 99.99,
+  "price_original": null,
+  "image_url": "https://cf.shopee.com.br/file/sg-11134201-8258s-mw0m6uv9l9frd2",
+  "coupon_code": null,
+  "extra_text": null,
+  "coupon_meta": {
+   "post": "https://t.me/promocaozinha/73317",
+   "foto": "loja"
+  },
+  "promo_meta": null
+ },
+ {
+  "source": "telegram",
+  "source_channel": "@promocaozinha",
+  "kind": "produto",
+  "perfil": "ofertas-maternas",
+  "source_ref": "tg_shopee_23594943527_20261126",
+  "platform": "shopee",
+  "url": "https://shopee.com.br/product/624228750/23594943527",
+  "affiliate_url": "https://s.shopee.com.br/4fy6MdBiSY",
+  "title": "Creme Preventivo de Assaduras Para Bebês Bepantol Baby, 100g",
+  "price_current": 41,
+  "price_original": null,
+  "image_url": "https://cf.shopee.com.br/file/sg-11134201-820l7-mne9tf5h9rewbb",
+  "coupon_code": null,
+  "extra_text": null,
+  "coupon_meta": {
+   "post": "https://t.me/promocaozinha/73318",
+   "foto": "loja"
+  },
+  "promo_meta": null
+ },
+ {
+  "source": "telegram",
+  "source_channel": "@promocaozinha",
+  "kind": "produto",
+  "perfil": "ofertas-maternas",
+  "source_ref": "tg_ml_17335903_20261126",
+  "platform": "ml",
+  "url": "https://www.mercadolivre.com.br/fralda-pampers-confort-sec-p-50-unidades/p/MLB17335903",
+  "affiliate_url": "https://meli.la/1GB5JpS",
+  "title": "Fralda Pampers Confort Sec P com 50",
+  "price_current": 45.69,
+  "price_original": null,
+  "image_url": "https://http2.mlstatic.com/D_871401-MLA99584710690_122025-O.jpg",
+  "coupon_code": null,
+  "extra_text": null,
+  "coupon_meta": {
+   "post": "https://t.me/promocaozinha/73321",
+   "foto": "loja"
+  },
+  "promo_meta": null
+ },
+ {
+  "source": "telegram",
+  "source_channel": "@promocaozinha",
+  "kind": "produto",
+  "perfil": "ofertas-maternas",
+  "source_ref": "tg_amazon_B099KTC5VJ_20261126",
+  "platform": "amazon",
+  "url": "https://www.amazon.com.br/dp/B099KTC5VJ",
+  "affiliate_url": "https://www.amazon.com.br/dp/B099KTC5VJ?tag=manualdorec0c-20",
+  "title": "Fralda Turma da Mônica Baby P com 30 unidades",
+  "price_current": 16,
+  "price_original": 28.68,
+  "image_url": "https://m.media-amazon.com/images/I/41zBMgFrqzL._SL500_.jpg",
+  "coupon_code": null,
+  "extra_text": null,
+  "coupon_meta": {
+   "post": "https://t.me/promocaozinha/73322",
+   "foto": "loja"
+  },
+  "promo_meta": {
+   "programe_poupe": true,
+   "unit_price": 0.53,
+   "amazon_seller": true,
+   "checked_at": "2026-11-27T01:57:01.281Z"
+  }
+ },
+ {
+  "source": "telegram",
+  "source_channel": "@promocaozinha",
+  "kind": "produto",
+  "perfil": "ofertas-maternas",
+  "source_ref": "tg_natura_NATBRA-106418_20261126",
+  "platform": null,
+  "url": "https://www.minhaloja.natura.com/p/refil-hidratante-mamae-e-bebe-200-ml/NATBRA-106418?consultoria=manualdorecemnascido&marca=natura",
+  "affiliate_url": "https://www.minhaloja.natura.com/p/refil-hidratante-mamae-e-bebe-200-ml/NATBRA-106418?consultoria=manualdorecemnascido&marca=natura",
+  "title": "Refil Hidratante Mamãe e Bebê",
+  "price_current": 26.56,
+  "price_original": null,
+  "image_url": "https://production.na01.natura.com/dw/image/v2/BFKR_PRD/on/demandware.static/-/Sites-natura-br-storefront-catalog/default/dw8cd3c04e/NATBRA-106418_1.jpg",
+  "coupon_code": "MLMADRUGADA",
+  "extra_text": null,
+  "coupon_meta": {
+   "post": "https://t.me/promocaozinha/73325",
+   "foto": "loja",
+   "codes": [
+    "MLMADRUGADA"
+   ]
+  },
+  "promo_meta": {
+   "adicione_n": 3
+  }
+ }
+]
