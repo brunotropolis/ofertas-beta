@@ -1,0 +1,89 @@
+{
+ "fonte": "consultoria.natura.com.br > Minha Loja > Minhas Vendas (últimos 30 dias), lido 01/12/2026 pelo Chrome do Manual",
+ "vendas": [
+  {
+   "dia": "2026-12-01",
+   "marca": "natura",
+   "status": "aprovado",
+   "valor": 455.6,
+   "ganho": 127.6
+  },
+  {
+   "dia": "2026-12-01",
+   "marca": "natura",
+   "status": "cancelado",
+   "valor": 455.6,
+   "ganho": 127.6
+  },
+  {
+   "dia": "2026-12-01",
+   "marca": "natura",
+   "status": "aprovado",
+   "valor": 205.02,
+   "ganho": 57.43
+  },
+  {
+   "dia": "2026-12-01",
+   "marca": "natura",
+   "status": "cancelado",
+   "valor": 205.02,
+   "ganho": 57.43
+  },
+  {
+   "dia": "2026-11-29",
+   "marca": "natura",
+   "status": "nota fiscal emitida",
+   "valor": 260,
+   "ganho": 70.97
+  },
+  {
+   "dia": "2026-11-29",
+   "marca": "natura",
+   "status": "nota fiscal emitida",
+   "valor": 178.11,
+   "ganho": 49.88
+  },
+  {
+   "dia": "2026-11-28",
+   "marca": "natura",
+   "status": "aprovado",
+   "valor": 221.6,
+   "ganho": 48.06
+  },
+  {
+   "dia": "2026-11-28",
+   "marca": "avon",
+   "status": "aprovado",
+   "valor": 80.94,
+   "ganho": 25.1
+  },
+  {
+   "dia": "2026-11-27",
+   "marca": "avon",
+   "status": "cancelado",
+   "valor": 59.96,
+   "ganho": 18.59
+  },
+  {
+   "dia": "2026-11-27",
+   "marca": "natura",
+   "status": "entregue",
+   "valor": 347.07,
+   "ganho": 97.22
+  },
+  {
+   "dia": "2026-11-19",
+   "marca": "natura",
+   "status": "entregue",
+   "valor": 390.44,
+   "ganho": 97.74
+  },
+  {
+   "dia": "2026-11-10",
+   "marca": "natura",
+   "status": "entregue",
+   "valor": 504.75,
+   "ganho": 127.39
+  }
+ ]
+}
