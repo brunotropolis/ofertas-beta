@@ -21,7 +21,7 @@ import { carregarBloqueios, motivoBloqueio } from "@/lib/bloqueados";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildCouponCaption, buildMaternityCaption, isFralda, type PromoMeta } from "@/lib/caption";
 import { loadCuponsDoDia, melhorCupom } from "@/lib/cupom-do-dia";
-import { CAMPANHA_CODIGO, LNKS_ETIQUETA, codigoCampanha, comGrupo, grupoNoLnks, linkDaLoja, linkLnks, lojaDoLink, marcaGrupo, nomeDaLoja } from "@/lib/encurtar";
+import { CAMPANHA_CODIGO, LNKS_ETIQUETA, codigoCampanha, comGrupo, grupoNoLnks, linkDaLoja, linkLnks, lojaDoLink, marcaGrupo, nomeDaLoja, corDaLoja } from "@/lib/encurtar";
 import { intervaloFimDeSemana } from "@/lib/fim-de-semana";
 
 const EVO_URL = process.env.EVOLUTION_API_URL!;
@@ -248,16 +248,19 @@ async function sendCardWaha(perfil: PerfilWaha, chatId: string, text: string, of
   const url = offer.affiliate_url || offer.url;
   // 30/11 (Bruno: "colocar na thumb a parte escrita a plataforma que vem os produtos"): a loja escrita na linha de
   // baixo da miniatura (ex.: "Amazon · 💰 R$ 49,90"). Aviso não leva. Desfazer = tirar o prefixo `naLoja`.
-  const nomeLoja = nomeDaLoja(lojaDoLink(offer.url || url || "", offer.platform, offer.url)); // caixa alta (Bruno 30/11)
-  const naLoja = nomeLoja ? `🛒 ${nomeLoja} · ` : "";
+  // 01/12 (Bruno): "🛒 🟠 AMAZON", só a loja, sem preço (cupom mantém o código). Sem loja conhecida = preço como antes.
+  const loja = lojaDoLink(offer.url || url || "", offer.platform, offer.url);
+  const nomeLoja = nomeDaLoja(loja); // caixa alta (Bruno 30/11)
+  const naLoja = nomeLoja ? `🛒 ${corDaLoja(loja)} ${nomeLoja}` : "";
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const preview: any = {
     url,
     title: ((offer.promo_meta as PromoMeta | null)?.nome_curto || offer.title || "Oferta").slice(0, 120), // 26/11: miniatura com o nome curto
     description: (offer.promo_meta as { aviso?: { descricao?: string } } | null)?.aviso
       ? ((offer.promo_meta as { aviso: { descricao?: string } }).aviso.descricao || "")
-      : naLoja + (offer.kind === "cupom"
-      ? `🎟️ ${(offer.coupon_meta?.codes?.length ? offer.coupon_meta.codes : [offer.coupon_code]).filter(Boolean).join(" · ")}`
+      : naLoja && offer.kind !== "cupom" ? naLoja
+      : (naLoja ? naLoja + " · " : "") + (offer.kind === "cupom"
+      ? `🎟️${(offer.coupon_meta?.codes?.length ? offer.coupon_meta.codes : [offer.coupon_code]).filter(Boolean).join(" · ")}`
       // 30/11 (Bruno): miniatura só com o preço atual, sem o "de R$ X" (o preço original às vezes vem errado)
       : offer.price_current != null ? `💰 ${moneyBRL(offer.price_current)}` : priceLine(offer)),
   };

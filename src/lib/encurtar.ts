@@ -399,6 +399,9 @@ export function lojaDoLink(u: string, plataforma?: string | null, urlLoja?: stri
   return (destino && lojaGrande(destino)) || lojaDoHost(destino) || lojaDoHost(u);
 }
 export const nomeDaLoja = (loja: string | null) => (loja ? NOME_LOJA[loja] ?? loja.toUpperCase() : "");
+// 01/12 (Bruno): bolinha colorida por loja na miniatura; loja nova sem cor = ⚪ (genérica)
+const COR_LOJA: Record<string, string> = { amazon: "🟠", ml: "🟡", shopee: "🔴", magalu: "🔵", natura: "🟤", boticario: "🟢" };
+export const corDaLoja = (loja: string | null) => (loja ? COR_LOJA[loja] ?? "⚪" : "");
 /** Subdomínio do lnks: as 5 fixas; o resto = nome da loja sem a última letra (regra das lojas), até 11 letras. */
 export const subDaLoja = (loja: string) => LNKS_SUB[loja] ?? loja.slice(0, Math.max(2, Math.min(loja.length - 1, 11)));
 /** Metade lnks do teste: grupo "#N" par; sem número, pela paridade do fim do jid. */
