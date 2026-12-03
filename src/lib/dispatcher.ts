@@ -294,7 +294,19 @@ async function sendCardWaha(perfil: PerfilWaha, chatId: string, text: string, of
       preview,
     }),
   });
-  if (!res.ok) throw new Error(`WAHA ${res.status}: ${await res.text().catch(() => "")}`);
+  if (!res.ok) {
+    const erro = `WAHA ${res.status}: ${await res.text().catch(() => "")}`;
+    // 03/12: foto apagada na loja (404) fazia a WAHA recusar o card e a oferta travava a fila (Lar, 111 tentativas).
+    // Falhou com foto → tenta uma vez sem a foto (card só com título/loja).
+    if (!preview.image) throw new Error(erro);
+    delete preview.image;
+    const semFoto = await fetch(`${perfil.waha_url}/api/send/link-custom-preview`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Api-Key": WAHA_KEY },
+      body: JSON.stringify({ session: perfil.waha_session, chatId, text, linkPreviewHighQuality: false, preview }),
+    });
+    if (!semFoto.ok) throw new Error(`${erro} | sem foto: WAHA ${semFoto.status}: ${await semFoto.text().catch(() => "")}`);
+  }
 }
 
 /** Legenda do WhatsApp (*negrito* _itálico_ ~riscado~) → HTML do Telegram. */
@@ -757,6 +769,8 @@ async function maybeMarkQueueDone(db: DB, item: QueueItem) {
 // TICK — roda pra todas as campanhas ativas
 // ─────────────────────────────────────────────────────────────────────────────
 
+const MAX_RODADAS_SEM_ENVIO = 3;
+
 export interface TickResult {
   campaigns_checked: number;
   campaigns_due: number;
@@ -812,7 +826,7 @@ export async function tickAll(db: DB): Promise<TickResult> {
       await db.from("publication_queue").update({ status: "publishing" }).eq("id", item.id);
 
       try {
-        const { successes } = await publishQueueItemForCampaign(db, item, campaign);
+        const { successes, failures } = await publishQueueItemForCampaign(db, item, campaign);
         if (successes > 0) result.publications++;
         const { data: fresh } = await db
           .from("publication_queue")
@@ -820,7 +834,17 @@ export async function tickAll(db: DB): Promise<TickResult> {
           .eq("id", item.id)
           .maybeSingle();
         if (fresh && (fresh as { status: string }).status === "publishing") {
-          await db.from("publication_queue").update({ status: "pending" }).eq("id", item.id);
+          // 03/12: oferta que não chega em nenhum grupo voltava pra fila e era tentada de novo a cada minuto,
+          // pra sempre, travando a campanha. Depois de 3 rodadas sem nenhum envio, sai da fila como erro.
+          let desiste = false;
+          if (successes === 0 && failures > 0) {
+            const { count: erros } = await db.from("publication_log").select("id", { count: "exact", head: true })
+              .eq("queue_id", item.id).eq("campaign_id", campaign.id).eq("status", "error");
+            desiste = (erros ?? 0) >= failures * MAX_RODADAS_SEM_ENVIO;
+          }
+          await db.from("publication_queue").update(desiste
+            ? { status: "error", error_message: `não chegou em nenhum grupo em ${MAX_RODADAS_SEM_ENVIO} rodadas (ver publication_log)` }
+            : { status: "pending" }).eq("id", item.id);
         }
       } catch (innerErr) {
         await db
