@@ -109,7 +109,7 @@ const META_EQUIP = 0.20;
 const META_NATURA = 0.04;
 const META_ALIMENTA = 0.02;
 const TETO_SHOPEE = 0.10;
-const META_SHOPEE = 0.08;
+const META_SHOPEE = 0.15; // 05/Dez: 8% > 15% (Bruno: "aumenta as postagens de Shopee"); teto 10 > 18 em campaigns.regras
 const ehEquipBom = (o: { title?: string | null; price_current?: number | null }) => { const t = o.title || ""; const p = o.price_current ?? 0; return EQUIP.test(t) && MARCA_BOA.test(t) && p >= 30 && p <= 800; };
 const ehEquipOk = (o: { title?: string | null; price_current?: number | null; platform?: string | null }) => { const t = o.title || ""; const p = o.price_current ?? 0; return EQUIP.test(t) && p >= 100 && p <= 800 && o.platform !== "shopee"; };
 const ehEquip = (o: { title?: string | null; price_current?: number | null; platform?: string | null }) => ehEquipBom(o) || ehEquipOk(o);

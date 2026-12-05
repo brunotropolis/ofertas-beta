@@ -625,7 +625,10 @@ export async function publishQueueItemForCampaign(
     // (cod f/c/e/l/b/g) recebem lnks em TODOS os grupos, cupom incluso. O teste das metades segue só nas Maternas (m).
     // Canais (categoria "canal") ficam de fora. Desfazer = voltar a condição pra só "nWa >= 2 && o.kind !== cupom".
     lnksTodos = cod !== "m";
-    const usaLnks = campaign.categoria !== "canal" && (lnksTodos ? nWa >= 1 : nWa >= 2 && o.kind !== "cupom");
+    // 05/Dez (Tio Patinhas, Bruno: "ajusta os dois"): Amazon fora do lnks, sai sempre com o link direto. De 01 a 03/12 a
+    // metade lnks deu 233 cliques e 0 venda na Amazon (direta: 37 vendas); conversão da conta caiu de 18% pra 4-7%.
+    // Desfazer = tirar o "&& lojaDoLink(...) !== amazon".
+    const usaLnks = campaign.categoria !== "canal" && lojaDoLink(linkBase, o.platform) !== "amazon" && (lnksTodos ? nWa >= 1 : nWa >= 2 && o.kind !== "cupom");
     if (usaLnks) {
       try {
         // ML da metade lnks sai com a etiqueta própria (mrnoflnks) pra separar a venda das duas metades
