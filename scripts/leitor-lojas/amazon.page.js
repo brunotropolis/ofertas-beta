@@ -9,7 +9,12 @@
   const meses = [ontem.slice(0, 7)];
   if (+hoje.slice(8) <= 5 && hoje.slice(0, 7) === ontem.slice(0, 7)) { const d = new Date(Date.parse(hoje.slice(0, 7) + "-01T12:00:00Z") - 86400e3); meses.push(d.toISOString().slice(0, 7)); }
   const fimDoMes = (m) => { const [y, mm] = m.split("-").map(Number); const u = new Date(Date.UTC(y, mm, 0)).toISOString().slice(0, 10); return u < ontem ? u : ontem; };
-  window.__AMZ = { loja: LOJA, lido_em: new Date().toISOString(), ontem, meses: {}, tags: [], erros: [], fim: false, chamadas: 0 };
+  // 07/12: a página às vezes abre na loja 04-20 (Dayane) e a tabela devolve a loja da TELA, não a do storeId pedido.
+  // Em 03/12 e 07/12 isso gravou dado da 04-20 como 0c-20. Agora só lê se a tela estiver na loja certa.
+  const picker = document.getElementById("menu-tab-store-id-picker");
+  if (!picker) return "ERRO: não achei o seletor de loja (menu-tab-store-id-picker). Título: " + document.title;
+  if (picker.value !== LOJA) return "ERRO: a página está na loja " + picker.value + ". Trocar o seletor do topo pra " + LOJA + " (a página recarrega) e rodar de novo.";
+  window.__AMZ = { loja: LOJA, loja_tela: picker.value, lido_em: new Date().toISOString(), ontem, meses: {}, tags: [], erros: [], fim: false, chamadas: 0 };
   window.__HV = {};
   const sh = XMLHttpRequest.prototype.setRequestHeader;
   XMLHttpRequest.prototype.setRequestHeader = function (k, v) { window.__HV[k] = v; return sh.apply(this, arguments); };

@@ -63,6 +63,8 @@ if (!so || so === "amazon") {
   if (d && d.erros?.length) resumo.push(`amazon: leitura veio com erro (${d.erros.join("; ")}), nada gravado`);
   else if (d) {
     const tag = d.loja;
+    // 07/12: sem a loja da tela conferida (leitor antigo) ou com loja diferente, não grava a Amazon.
+    if (d.loja_tela !== tag) throw new Error(`amazon: o arquivo foi lido com a tela na loja ${d.loja_tela || "desconhecida"}, não em ${tag}. Rodar de novo com o seletor na loja certa.`);
     for (const [mes, M] of Object.entries(d.meses)) {
       // por dia (painel da Amazon): alimenta semanas e o total do mês
       const dias = M.dias.map((r) => ({ fonte: "amazon", tag, dia: String(r.day || r.date || "").slice(0, 10), cliques: n(r.clicks), vendas: n(r.total_ordered_items), comissao: n(r.total_earnings) })).filter((r) => /^\d{4}-\d{2}-\d{2}$/.test(r.dia));
