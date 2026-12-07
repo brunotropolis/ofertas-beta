@@ -16,26 +16,26 @@ Unidades da planilha = conta inteira. Ler como direção, não como número exat
 ## Por família (ordem: o que a equipe mais vendia)
 | Família | Fase | Un/sem equipe | Un/sem agora | Posts/dia eq > agora | Un por post (eq) | Preço mediano eq > agora | Meses fortes |
 |---|---|---|---|---|---|---|---|
-| Roupa de bebê | todas | 55.7 | 27.5 | 2.4 > 2.1 | 3.3 | R$ 48 > R$ 40 | 6, 7, 8 |
-| Brinquedo | 3m-3a | 42.9 | 31.2 | 2.7 > 3.6 | 2.3 | R$ 60 > R$ 46 | 9, 7, 10 |
-| Algodão | recem-nascido | 37.9 | 35.3 | 0.9 > 1.3 | 5.7 | R$ 47 > R$ 49 | 7, 6, 8 |
-| Mamadeira e alimentação | 4m-2a | 35.3 | 32.4 | 4.6 > 1.7 | 1.1 | R$ 49 > R$ 38 | 7, 8, 6 |
+| Roupa de bebê | todas | 55.7 | 32.2 | 2.7 > 2.3 | 3 | R$ 49 > R$ 40 | 6, 7, 8 |
+| Brinquedo | 3m-3a | 42.9 | 31.4 | 2.7 > 3.6 | 2.3 | R$ 60 > R$ 46 | 9, 7, 10 |
+| Algodão | recem-nascido | 37.9 | 25 | 0.3 > 0.5 | 17.2 | R$ 20 > R$ 64 | 7, 6, 8 |
+| Mamadeira e alimentação | 4m-2a | 35.3 | 33.1 | 4.7 > 1.7 | 1.1 | R$ 49 > R$ 38 | 7, 8, 6 |
 | Pomada/assadura | recem-nascido | 34.6 | 50 | 1.7 > 2.4 | 3 | R$ 39 > R$ 34 | 3, 6, 9 |
 | Lenço umedecido | todas | 32.2 | 44.2 | 2 > 4.8 | 2.4 | R$ 31 > R$ 38 | 9, 8, 7 |
 | Fralda RN | recem-nascido | 26.9 | 8.5 | 1.1 > 0.6 | 3.6 | R$ 29 > R$ 43 | 6, 3, 5 |
 | Fralda M | 3-12m | 26.2 | 22.9 | 2.7 > 1 | 1.4 | R$ 63 > R$ 142 | 3, 9, 8 |
-| Amamentação (sutiã, absorvente, bomba, armazenar) | gestante-0-6m | 25.1 | 6.8 | 1.1 > 1.2 | 3.2 | R$ 44 > R$ 28 | 7, 6, 9 |
+| Amamentação (sutiã, absorvente, bomba, armazenar) | gestante-0-6m | 25.1 | 7 | 1.2 > 1.2 | 3.1 | R$ 45 > R$ 29 | 7, 6, 9 |
 | Fralda G | 6-24m | 23.8 | 52.2 | 1.5 > 2 | 2.2 | R$ 63 > R$ 100 | 6, 7, 8 |
-| Quarto e enxoval (lençol, toalha, berço, colchão) | gestante | 22.4 | 15.3 | 1.7 > 2.2 | 1.9 | R$ 78 > R$ 134 | 7, 2, 4 |
-| Banho e higiene (sabonete, shampoo, hidratante) | todas | 21.4 | 16 | 4.7 > 3.3 | 0.7 | R$ 27 > R$ 27 | 7, 9, 10 |
+| Quarto e enxoval (lençol, toalha, berço, colchão) | gestante | 22.4 | 16.3 | 1.7 > 2.5 | 1.9 | R$ 76 > R$ 60 | 7, 2, 4 |
+| Banho e higiene (sabonete, shampoo, hidratante) | todas | 21.4 | 16.3 | 4.7 > 3.3 | 0.7 | R$ 27 > R$ 27 | 7, 9, 10 |
 | Fralda P | 0-6m | 21.1 | 17.5 | 1.4 > 1.8 | 2.1 | R$ 37 > R$ 48 | 7, 3, 6 |
 | Saúde (aspirador nasal, termômetro, febre, nebulizador) | todas | 20.5 | 15.4 | 1 > 2.3 | 3.1 | R$ 37 > R$ 32 | 4, 3, 7 |
 | Sabão e amaciante (roupa do bebê) | todas | 19.7 | 22.9 | 1.7 > 0.6 | 1.7 | R$ 34 > R$ 35 | 6, 7, 9 |
-| Passeio (canguru, carrinho, cadeirinha, bolsa) | gestante | 18.8 | 6.2 | 3.1 > 2.6 | 0.9 | R$ 261 > R$ 440 | 9, 3, 4 |
+| Passeio (canguru, carrinho, cadeirinha, bolsa) | gestante | 18.8 | 6.7 | 3.2 > 2.7 | 0.9 | R$ 255 > R$ 431 | 9, 3, 4 |
 | Livro infantil | 1-6a | 18.8 | 4 | 0.3 > 0.1 | 8.4 | R$ 27 > R$ 97 | 7, 6, 9 |
 | Fralda XG/XXG | 1-3a | 18.1 | 27.6 | 2.1 > 2.6 | 1.2 | R$ 60 > R$ 118 | 6, 3, 9 |
 | Mustela | todas | 16.3 | 20.9 | 0.6 > 0.7 | 4.2 | R$ 69 > R$ 75 | 3, 7, 9 |
-| Sono (ruído branco, casulo, cobertor, travesseiro) | recem-nascido | 11 | 3.5 | 0.8 > 0.5 | 2 | R$ 40 > R$ 52 | 5, 7, 6 |
+| Sono (ruído branco, casulo, cobertor, travesseiro) | recem-nascido | 11 | 4.5 | 0.9 > 0.6 | 1.8 | R$ 40 > R$ 52 | 5, 7, 6 |
 | Maternidade (mala, roupa da mãe, gestante) | gestante | 7.9 | 1.5 | 0.2 > 0.1 | 5.1 | R$ 53 > R$ 50 | 7, 4, 2 |
 | Repelente e mosquiteiro | todas | 7.6 | 3.2 | 0.9 > 0.1 | 1.2 | R$ 26 > R$ 399 | 3, 7, 4 |
 | Babá eletrônica | recem-nascido | 7.6 | 3 | 0.5 > 1 | 2.2 | R$ 181 > R$ 275 | 9, 7, 8 |
@@ -43,7 +43,7 @@ Unidades da planilha = conta inteira. Ler como direção, não como número exat
 | Casa (lixeira, aspirador, mop, piscina) | casa | 5.4 | 9.4 | 0.5 > 1.7 | 1.7 | R$ 130 > R$ 326 | 9, 7, 8 |
 | Fralda de pano/ecológica | todas | 4.9 | 1.3 | 0.2 > 0.2 | 4.3 | R$ 32 > R$ 30 | 9, 4, 7 |
 | Banho (banheira, rede, tapete) | recem-nascido | 3.3 | 0.8 | 0.8 > 0.7 | 0.6 | R$ 174 > R$ 274 | 6, 4, 10 |
-| Chupeta e prendedor | 0-2a | 2.7 | 1 | 0.1 > 0 | 5 | R$ 44 > - | 4, 2, 3 |
+| Chupeta e prendedor | 0-2a | 2.7 | 1 | 0.1 > 0 | 4.7 | R$ 44 > - | 4, 2, 3 |
 | Desfralde (pinico, redutor) | 1.5-3a | 0.3 | 0.3 | 0.1 > 0 | 0.9 | R$ 60 > - | 9, 3, 7 |
 | Protetor solar | 6m+ | 0.2 | 3.5 | 0.1 > 0.1 | 0.3 | R$ 41 > R$ 50 | 11, 12, 1 |
 | Roupa e calçado da mãe | mae | 0 | 8.3 | 0.2 > 0.2 | 0 | R$ 62 > R$ 46 | 1, 2, 3 |
@@ -53,11 +53,11 @@ Unidades da planilha = conta inteira. Ler como direção, não como número exat
 - **Maternidade (mala, roupa da mãe, gestante)**: 7.9 > 1.5 (19%). Preço mediano do post R$ 53 > R$ 50.
 - **Livro infantil**: 18.8 > 4 (21%). Preço mediano do post R$ 27 > R$ 97.
 - **Segurança da casa**: 6.7 > 1.8 (27%). Preço mediano do post R$ 90 > R$ 85.
-- **Amamentação (sutiã, absorvente, bomba, armazenar)**: 25.1 > 6.8 (27%). Preço mediano do post R$ 44 > R$ 28.
+- **Amamentação (sutiã, absorvente, bomba, armazenar)**: 25.1 > 7 (28%). Preço mediano do post R$ 45 > R$ 29.
 - **Fralda RN**: 26.9 > 8.5 (32%). Preço mediano do post R$ 29 > R$ 43.
-- **Sono (ruído branco, casulo, cobertor, travesseiro)**: 11 > 3.5 (32%). Preço mediano do post R$ 40 > R$ 52.
-- **Passeio (canguru, carrinho, cadeirinha, bolsa)**: 18.8 > 6.2 (33%). Preço mediano do post R$ 261 > R$ 440.
+- **Passeio (canguru, carrinho, cadeirinha, bolsa)**: 18.8 > 6.7 (36%). Preço mediano do post R$ 255 > R$ 431.
 - **Babá eletrônica**: 7.6 > 3 (39%). Preço mediano do post R$ 181 > R$ 275.
+- **Sono (ruído branco, casulo, cobertor, travesseiro)**: 11 > 4.5 (41%). Preço mediano do post R$ 40 > R$ 52.
 
 ## Campeões da equipe (mais dias postados) por família
 ML vendeu = unidades no ML de mar a out casadas pelo nome (aproximado, conferir antes de usar).
@@ -200,7 +200,7 @@ ML vendeu = unidades no ML de mar a out casadas pelo nome (aproximado, conferir 
 - CHO-CA-DA com o preço dessa Máquina de Ruído Branco!!! · 14 dias · shopee/ml · R$ 65 · ML vendeu 0
 - Kit 3 Manta Bebe Cobertor Microfibra Antialérgico Infantil · 12 dias · ml/shopee · R$ 22 · ML vendeu 5
 - Saco De Dormir Bebe Cobertor Manta De Vestir Microsoft Ziper · 8 dias · ml · R$ 99 · ML vendeu 9
-- Saco de Dormir Bebe Ursinho Soft · 6 dias · shopee/ml · R$ 38 · ML vendeu 6
+- Manta De Bebê Sherpa Dupla Face 100% Algodão Menino E Menina · 7 dias · ml · R$ 32 · ML vendeu 2
 
 ### Maternidade (mala, roupa da mãe, gestante)
 - Plenitud Roupa Íntima Active Mulher, 8 unidades - P/M · 9 dias · amazon/ml · R$ 36 · ML vendeu 1

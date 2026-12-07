@@ -10,7 +10,7 @@ export const FAMILIAS = [
   F("Fralda XG/XXG", /fralda.*\b(xg|xxg|xxxg)\b/, ["FRALDA XG", "FRALDA XXG", "FRALDA XXXG"], "1-3a"),
   F("Fralda de pano/ecológica", /fralda (de )?pano|cueiro|fralda ecologica|fralda de agua|fralda (para |de )?piscina/, ["FRALDA DE PANO", "KIT CUEIRO FRALDA PANO", "CUEIRO", "FRALDA AGUA", "FRALDA ECOLÓGICA"], "todas"),
   F("Lenço umedecido", /lenco|lencinho|toalhinha umedecida|toalha umedecida/, ["LENÇO UMEDECIDO", "LENÇO UMIDECIDO", "LENÇO DE HIGIENE", "LENÇO MULTIUSO"], "todas"),
-  F("Algodão", /algodao|disco de algodao|bolinha de algodao/, ["ALGODÃO"], "recem-nascido"),
+  F("Algodão", /^(?!.*(meia|meias|body|bodies|macacao|mijao|camiseta|calca|lencol|toalha|manta|cueiro|fralda)).*(algodao (quadrado|hidrofilo|em disco|em bola|rolo)|disco de algodao|bolinha de algodao|quadrados de algodao|cremer algodao|bellacotton|algodao (cremer|apolo|johnson|nathy))/, ["ALGODÃO"], "recem-nascido"),
   F("Pomada/assadura", /bepantol|hipoglos|pomada|assadura|desitin|dermodex|bepantriz/, ["BEPANTOL", "POMADA ASSADURA OUTROS", "HIPOGLÓS", "HIPOGLOS", "MUSTELA CREME PREV. ASSADURAS"], "recem-nascido"),
   F("Mustela", /mustela/, ["MUSTELA GEL", "MUSTELA HIDRATANTE", "MUSTELA SHAMPOO", "MUSTELA OLEO", "MUSTELA AGUA DE LIMPEZA", "MUSTELA", "KIT MUSTELA"], "todas"),
   F("Banho e higiene (sabonete, shampoo, hidratante)", /sabonete|shampoo|condicionador|hidratante|colonia|weleda|isdin|oleo corporal|bio-?oil|cotonete|haste(s)? flexive(l|is)|agua de limpeza|granado|johnson/, ["SABONETE LIQUIDO", "SHAMPOO", "HIDRATANTE INFANTIL", "COTONETE", "WELEDA", "ISDIN", "COLÔNIA INFANTIL", "BIO OIL OLEO CORPORAL", "SHAMPOO/CONDICIONADOR"], "todas"),
