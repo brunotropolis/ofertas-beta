@@ -58,7 +58,7 @@ if (tem("--agendar")) {
     const q = await (await fetch(U + "publication_queue", { method: "POST", headers: HJ, body: JSON.stringify({ offer_id: offerId, campaign_ids: [...new Set(camps)], position: pos++, scheduled_at: quando.toISOString(), status: "pending", created_by: CRIADOR }) })).json();
     const pm = (await (await fetch(U + `offers?select=promo_meta&id=eq.${offerId}`, { headers: H })).json())[0]?.promo_meta || {};
     // marca na própria oferta (vale em qualquer máquina): o relatorio.mjs mede depois se vendeu
-    await fetch(U + `offers?id=eq.${offerId}`, { method: "PATCH", headers: HJ, body: JSON.stringify({ status: "queued", promo_meta: { ...pm, garimpeira: { dia: hoje, hora: quando.toISOString(), nota: it.nota, familia: it.familia, pros: it.pros.slice(0, 4), curadoria: it.curadoria || null, origem: it.origem } } }) });
+    await fetch(U + `offers?id=eq.${offerId}`, { method: "PATCH", headers: HJ, body: JSON.stringify({ status: "queued", promo_meta: { ...pm, garimpeira: { dia: hoje, hora: quando.toISOString(), nota: it.nota, familia: it.familia, pros: it.pros.slice(0, 4), curadoria: it.curadoria || null, origem: it.origem, tipo: it.tipo || null } } }) });
     const hBRT = new Date(quando.getTime() - 3 * 3600e3).toISOString().slice(11, 16);
     console.log(`#${it.n} ${hBRT} ${q[0]?.id ? "na fila" : "ERRO " + JSON.stringify(q).slice(0, 150)} · ${it.titulo.slice(0, 60)} · ${R(it.preco)}`);
   }
@@ -115,6 +115,41 @@ if (!tem("--sem-busca")) {
   }
 }
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const shopeeCand = (n) => ({ plataforma: "shopee", titulo: n.productName, preco: Number(n.priceMin) || null, preco_de: n.priceDiscountRate && n.priceMin ? +(n.priceMin / (1 - n.priceDiscountRate / 100)).toFixed(2) : null, vendidos: n.sales, nota_loja: Number(n.ratingStar) || null, url: n.productLink, afiliado_url: n.offerLink, imagem: n.imageUrl, chave: `${n.shopId}.${n.itemId}` });
+const BEBE = /beb|infantil|recem|nascid|crianca|kids|maternidade|gestante|amament|fralda|chupeta|mamadeira|berco|enxoval|papinha|gravida|pos.parto|baby|mamae/;
+
+// Google: termos subindo / em alta agora (aba Em alta, perfil maternas). Com produto pronto entra direto; sem produto, busca na Shopee.
+const termos = await todos(`em_alta?select=lista,termo,titulo,plataforma,url,afiliado_url,imagem,preco,preco_de,vendidos,chave,score,offer_id&perfil=eq.ofertas-maternas&dia=eq.${hoje}&tipo=eq.termo`);
+let nGoogle = 0;
+for (const t of termos.filter((t) => t.termo || t.titulo).sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 15)) {
+  const rot = `google ${t.lista === "subindo" ? "subindo" : "em alta agora"}: "${t.termo || t.titulo}"`;
+  if (t.afiliado_url && t.url && t.titulo && ["amazon", "shopee", "ml"].includes(t.plataforma) && !t.offer_id) { cand.push({ origem: rot, novo: "google", plataforma: t.plataforma, titulo: t.titulo, preco: t.preco, preco_de: t.preco_de, vendidos: t.vendidos, url: t.url, afiliado_url: t.afiliado_url, imagem: t.imagem, chave: t.chave }); nGoogle++; }
+  else if (!tem("--sem-busca") && t.termo) { for (const n of await shopeeBusca(t.termo, 4)) { cand.push({ ...shopeeCand(n), origem: rot, novo: "google" }); nGoogle++; } await sleep(300); }
+}
+
+// Concorrentes: posts dos grupos de achadinhos monitorados (monitor_msgs, 3 dias). Produto de bebê/mãe que 2+ grupos postaram
+// e a gente não: procura o mesmo produto na Shopee (link nosso de afiliado).
+const conc = await todos(`monitor_msgs?select=grupo_nome,texto,preco&enviado_em=gte.${new Date(Date.now() - 3 * 86400e3).toISOString()}`);
+const prods = {};
+for (const m of conc) {
+  const linhas = (m.texto || "").split("\n").map((l) => l.replace(/[*_~]/g, "").trim())
+    .filter((l) => l.length > 8 && !/https?:|whatsapp\.com|\.com\.br|\.la\/|\.to\//i.test(l) && !/^\W*(de |por |r\$|link|compre|cupom|use o|entre|resgate|aproveite|confira|frete|oferta|promo)/i.test(l));
+  const titulo = linhas[0]; if (!titulo) continue;
+  const fam = familiaDoTitulo(titulo);
+  const ESPEC = /^(Fralda|Amamenta|Chupeta|Pomada|Mustela|Algod|Len)/; // famílias que já são de bebê por si
+  if (FORA.has(fam) || fam === 'Outros' || (!BEBE.test(norm(titulo)) && !ESPEC.test(fam))) continue;
+  const k = [...tokens(titulo)].slice(0, 5).join(" "); if (!k) continue;
+  const x = (prods[k] ??= { titulo, grupos: new Set(), posts: 0 }); x.grupos.add(m.grupo_nome); x.posts++;
+}
+const topConc = Object.values(prods).filter((x) => x.grupos.size >= 2).sort((a, b) => b.grupos.size - a.grupos.size || b.posts - a.posts).slice(0, 15);
+let nConc = 0;
+if (!tem("--sem-busca")) for (const x of topConc) {
+  const achados = (await shopeeBusca([...tokens(x.titulo)].slice(0, 7).join(" "), 5)).map((n) => ({ n, s: parecido(x.titulo, n.productName) })).filter((y) => y.s >= 0.5 && (BEBE.test(norm(y.n.productName)) || /^(Fralda|Amamenta|Chupeta|Pomada|Mustela|Algod|Len)/.test(familiaDoTitulo(y.n.productName)))).sort((a, b) => (b.n.sales || 0) - (a.n.sales || 0));
+  if (achados[0]) { cand.push({ ...shopeeCand(achados[0].n), origem: `concorrentes: ${x.grupos.size} grupos postaram ${x.posts}x em 3 dias`, novo: "concorrentes", conc_grupos: x.grupos.size }); nConc++; }
+  await sleep(300);
+}
+
 // 2) vendas recentes (14 dias ML/Shopee; Amazon mês corrente e anterior por produto) e o que já saiu nos últimos 3 dias
 const d14 = new Date(Date.now() - 14 * 86400e3).toISOString();
 const vendas = await todos(`affiliate_sales?select=source,product_name,units,commission,status&or=(sold_at.gte.${d14},and(source.eq.amazon,period_start.gte.${new Date(Date.now() - 40 * 86400e3).toISOString().slice(0, 10)}))`);
@@ -152,21 +187,30 @@ for (const c of cand) {
   if (und) { nota += Math.min(und / 3, 2.5); pros.push(`vendeu ${und} nas nossas lojas nos últimos dias`); }
   if (c.vendidos) { nota += Math.min(Math.log10(1 + c.vendidos) / 2, 1.5); pros.push(`${c.vendidos.toLocaleString("pt-BR")} vendidos na loja`); }
   if (c.origem.startsWith("em alta")) nota += 0.7;
+  if (c.conc_grupos) { nota += Math.min(c.conc_grupos / 2, 2); pros.push(`${c.conc_grupos} grupos concorrentes postaram nos últimos 3 dias`); }
+  if (c.novo === "google") { nota += 1; pros.push("buscado no Google agora"); }
   if ((f.meses_fortes || []).includes(mesAgora)) { nota += 0.5; pros.push("mês forte dessa família"); }
   if (c.preco_de && c.preco_de > c.preco * 1.2) { nota += 0.5; pros.push(`${Math.round((1 - c.preco / c.preco_de) * 100)}% de desconto`); }
   if (c.cupom) { nota += 0.3; pros.push(`cupom ${c.cupom}`); }
+  if (c.preco < 10) { nota -= 2; contras.push("barato demais (costuma ser item de baixa qualidade)"); }
   if (c.nota_loja && c.nota_loja < 4.5) { nota -= 1; contras.push(`avaliação ${c.nota_loja}`); }
   if (jaSaiu.some((t) => parecido(c.titulo, t) >= 0.8)) { nota -= 3; contras.push("já saiu nos últimos 3 dias"); }
   if (naFila.some((t) => parecido(c.titulo, t) >= 0.8)) { nota -= 4; contras.push("já está na fila"); }
   const campanhas = /^Fralda/.test(fam) ? ["FRALDAS"] : ENX.test(fam) ? ["ENXOVAL"] : [];
-  out.push({ ...c, familia: fam, nota: +nota.toFixed(2), pros, contras, campanhas });
+  const tipo = (camp && camp.s >= 0.6) || und ? "provado" : "novidade"; // novidade = não é campeão da equipe nem vendeu pra gente
+  out.push({ ...c, familia: fam, tipo, nota: +nota.toFixed(2), pros, contras, campanhas });
 }
 
 // 4) escolher: no máximo 2 por família, misturando lojas
 const N = +arg("--n", 12);
 out.sort((a, b) => b.nota - a.nota);
+const NOV = +arg("--novidades", Math.round(N * 0.3));
 const porFam = {}, porLoja = {}, esc = [];
-for (const c of out) {
+const fonte = (c) => c.novo || (c.origem.startsWith("em alta") ? "emalta" : c.origem.startsWith("busca") ? "busca" : "estoque");
+const porFonte = {};
+const escolher = (lista, limite, capFonte = 99) => { let k = 0; for (const c of lista) {
+  if (k >= limite || esc.length >= N) break;
+  if ((porFonte[fonte(c)] || 0) >= capFonte) continue;
   if ((porFam[c.familia] || 0) >= 2) continue;
   if ((porLoja[c.plataforma] || 0) >= Math.ceil(N * 0.5)) continue;
   if (c.contras.some((x) => /já (saiu|está)/.test(x))) continue;
@@ -177,8 +221,13 @@ for (const c of out) {
     continue;
   }
   porFam[c.familia] = (porFam[c.familia] || 0) + 1; porLoja[c.plataforma] = (porLoja[c.plataforma] || 0) + 1;
-  esc.push(c); if (esc.length >= N) break;
-}
+  esc.push(c); k++; porFonte[fonte(c)] = (porFonte[fonte(c)] || 0) + 1;
+} };
+for (const f of ["google", "concorrentes", "emalta"]) escolher(out.filter((c) => c.tipo === "novidade" && fonte(c) === f && c.nota >= 8), 1); // 1 de cada fonte de mercado
+escolher(out.filter((c) => c.tipo === "novidade"), NOV - esc.length, 2);
+escolher(out.filter((c) => c.tipo === "novidade"), NOV - esc.length);
+escolher(out.filter((c) => c.tipo === "provado"), N - esc.length);
+escolher(out, N - esc.length); // completa se faltar
 esc.forEach((c, i) => (c.n = i + 1));
 
 // lacunas: famílias fortes da equipe sem nenhum candidato decente
@@ -186,8 +235,8 @@ const lacunas = cerebro.familias.filter((f) => !FORA.has(f.familia) && (f.equipe
 
 fs.mkdirSync(SAIDA, { recursive: true });
 const arq = new URL(`pauta-${hoje}.json`, SAIDA);
-fs.writeFileSync(arq, JSON.stringify({ dia: hoje, prateleiras: { estoque: pool.length, em_alta: alta.length, candidatos: out.length }, lacunas, itens: esc, reserva: out.filter((c) => !esc.includes(c)).slice(0, 30) }, null, 1));
-console.log(`PAUTA ${hoje} · estoque ${pool.length} · em alta ${alta.length} · candidatos com nota ${out.length}`);
-for (const c of esc) console.log(`\n#${c.n} [${c.nota}] ${c.plataforma.toUpperCase()} ${R(c.preco)} · ${c.titulo.slice(0, 80)}\n   de onde: ${c.origem}${c.campanhas.length ? " · vai também pra " + c.campanhas.join("/") : ""}\n   a favor: ${c.pros.join("; ")}${c.contras.length ? "\n   contra: " + c.contras.join("; ") : ""}`);
+fs.writeFileSync(arq, JSON.stringify({ dia: hoje, prateleiras: { estoque: pool.length, em_alta: alta.length, google: nGoogle, concorrentes: nConc, candidatos: out.length }, lacunas, itens: esc, reserva: out.filter((c) => !esc.includes(c)).slice(0, 30), fontes_novas: out.filter((c) => c.novo && !esc.includes(c)).slice(0, 30) }, null, 1));
+console.log(`PAUTA ${hoje} · estoque ${pool.length} · em alta ${alta.length} · google ${nGoogle} · concorrentes ${nConc} · candidatos com nota ${out.length}`);
+for (const c of esc) console.log(`\n#${c.n} [${c.nota}] ${c.tipo === "novidade" ? "🆕 NOVIDADE " : ""}${c.plataforma.toUpperCase()} ${R(c.preco)} · ${c.titulo.slice(0, 80)}\n   de onde: ${c.origem}${c.campanhas.length ? " · vai também pra " + c.campanhas.join("/") : ""}\n   a favor: ${c.pros.join("; ")}${c.contras.length ? "\n   contra: " + c.contras.join("; ") : ""}`);
 if (lacunas.length) console.log(`\nLACUNAS (família forte sem produto bom hoje): ${lacunas.join(" · ")}`);
 console.log(`\nArquivo: ${decodeURIComponent(arq.pathname).replace(/^\//, "")}`);

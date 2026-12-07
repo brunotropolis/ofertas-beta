@@ -23,7 +23,7 @@ const fim = new Date(new Date(`${ATE}T00:00:00-03:00`).getTime() + 86400e3).toIS
 
 const fila = await todos(`publication_queue?select=id,published_at,created_by,campaign_ids,offer:offers(id,title,platform,price_current,kind,promo_meta)&status=eq.published&published_at=gte.${ini}&published_at=lt.${fim}`);
 const posts = fila.filter((q) => q.offer && q.offer.kind !== "cupom" && q.campaign_ids.some((c) => CAMPS[c]))
-  .map((q) => ({ ...q, lado: q.offer.promo_meta?.garimpeira ? "garimpeira" : q.created_by ? "manual" : "automático" }))
+  .map((q) => ({ ...q, lado: q.offer.promo_meta?.garimpeira ? (q.offer.promo_meta.garimpeira.tipo === "novidade" ? "garimpeira (apostas)" : "garimpeira") : q.created_by ? "manual" : "automático" }))
   .filter((q) => q.lado !== "manual");
 const fimVendas = new Date(new Date(fim).getTime() + 2 * 86400e3).toISOString();
 const vendas = (await todos(`affiliate_sales?select=source,sold_at,product_name,units,commission,status&source=in.(ml,shopee)&sold_at=gte.${ini}&sold_at=lt.${fimVendas}`)).filter((v) => v.product_name && !/cancel/i.test(v.status || ""));
@@ -57,7 +57,9 @@ for (const [lado, L] of Object.entries(lados)) {
   console.log(`\n${lado.toUpperCase()}: ${L.posts} posts · ${Math.round((100 * L.venderam) / (L.posts || 1))}% venderam · ${(L.u / (L.posts || 1)).toFixed(2)} un/post · ${R(L.c / (L.posts || 1))} comissão/post · total ${R(L.c)}`);
   for (const [loja, S] of Object.entries(L.lojas).sort((a, b) => b[1].posts - a[1].posts)) console.log(`   ${loja.padEnd(7)} ${String(S.posts).padStart(4)} posts · ${Math.round((100 * S.venderam) / (S.posts || 1))}% venderam · ${(S.u / (S.posts || 1)).toFixed(2)} un/post · ${R(S.c / (S.posts || 1))}/post`);
 }
-const g = lados["garimpeira"], a = lados["automático"];
+const g0 = lados["garimpeira"], g1 = lados["garimpeira (apostas)"];
+const g = g0 || g1 ? { posts: (g0?.posts || 0) + (g1?.posts || 0), c: (g0?.c || 0) + (g1?.c || 0) } : null;
+const a = lados["automático"];
 if (g && a && g.posts >= 30) {
   const rg = g.c / g.posts, ra = a.c / a.posts;
   console.log(`\nVEREDITO PARCIAL: comissão por post ela ${R(rg)} × automático ${R(ra)} (${ra ? Math.round((100 * rg) / ra) : "-"}%).`);
