@@ -20,6 +20,8 @@ const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? proces
 const tem = (k) => process.argv.includes(k);
 const SAIDA = new URL("./.saida/", import.meta.url);
 const PERFIL = "8e8332fa-ebd8-41d5-948f-21bb6cd27a97";
+// created_by preenchido = item manual: NÃO come o teto do automático, soma por cima (teste lado a lado, Bruno 07/12)
+const CRIADOR = "377d4653-9a42-47ee-b4e6-e871635464b4"; // perfil admin do Bruno (mesmo que a aba Em alta usa)
 const CAMP = { MATERNAS: "c3fa658f-fb1d-4a65-a978-3576506e62a0", ENXOVAL: "5a6c841c-064d-403d-8fc4-cbc01b9cea2f", FRALDAS: "e57e215a-ea44-4afb-a72d-573d9d7fc027" };
 const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
 const mesAgora = +hoje.slice(5, 7);
@@ -53,7 +55,7 @@ if (tem("--agendar")) {
       if (!offerId) { console.log(`#${it.n} NÃO criou a oferta:`, JSON.stringify(j).slice(0, 200)); continue; }
     }
     const camps = [CAMP.MATERNAS, ...(it.campanhas || []).map((c) => CAMP[c]).filter(Boolean)];
-    const q = await (await fetch(U + "publication_queue", { method: "POST", headers: HJ, body: JSON.stringify({ offer_id: offerId, campaign_ids: [...new Set(camps)], position: pos++, scheduled_at: quando.toISOString(), status: "pending", created_by: null }) })).json();
+    const q = await (await fetch(U + "publication_queue", { method: "POST", headers: HJ, body: JSON.stringify({ offer_id: offerId, campaign_ids: [...new Set(camps)], position: pos++, scheduled_at: quando.toISOString(), status: "pending", created_by: CRIADOR }) })).json();
     const pm = (await (await fetch(U + `offers?select=promo_meta&id=eq.${offerId}`, { headers: H })).json())[0]?.promo_meta || {};
     // marca na própria oferta (vale em qualquer máquina): o relatorio.mjs mede depois se vendeu
     await fetch(U + `offers?id=eq.${offerId}`, { method: "PATCH", headers: HJ, body: JSON.stringify({ status: "queued", promo_meta: { ...pm, garimpeira: { dia: hoje, hora: quando.toISOString(), nota: it.nota, familia: it.familia, pros: it.pros.slice(0, 4), curadoria: it.curadoria || null, origem: it.origem } } }) });
