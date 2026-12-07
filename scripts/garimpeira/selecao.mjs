@@ -56,7 +56,7 @@ if (tem("--agendar")) {
     const q = await (await fetch(U + "publication_queue", { method: "POST", headers: HJ, body: JSON.stringify({ offer_id: offerId, campaign_ids: [...new Set(camps)], position: pos++, scheduled_at: quando.toISOString(), status: "pending", created_by: null }) })).json();
     const pm = (await (await fetch(U + `offers?select=promo_meta&id=eq.${offerId}`, { headers: H })).json())[0]?.promo_meta || {};
     // marca na própria oferta (vale em qualquer máquina): o relatorio.mjs mede depois se vendeu
-    await fetch(U + `offers?id=eq.${offerId}`, { method: "PATCH", headers: HJ, body: JSON.stringify({ status: "queued", promo_meta: { ...pm, garimpeira: { dia: hoje, hora: quando.toISOString(), nota: it.nota, familia: it.familia, pros: it.pros.slice(0, 4) } } }) });
+    await fetch(U + `offers?id=eq.${offerId}`, { method: "PATCH", headers: HJ, body: JSON.stringify({ status: "queued", promo_meta: { ...pm, garimpeira: { dia: hoje, hora: quando.toISOString(), nota: it.nota, familia: it.familia, pros: it.pros.slice(0, 4), curadoria: it.curadoria || null, origem: it.origem } } }) });
     const hBRT = new Date(quando.getTime() - 3 * 3600e3).toISOString().slice(11, 16);
     console.log(`#${it.n} ${hBRT} ${q[0]?.id ? "na fila" : "ERRO " + JSON.stringify(q).slice(0, 150)} · ${it.titulo.slice(0, 60)} · ${R(it.preco)}`);
   }

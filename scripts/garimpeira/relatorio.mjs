@@ -1,12 +1,14 @@
 // Garimpeira: relatório de volta. Mede (1) se os produtos que ela escolheu venderam e (2) como cada família está
 // contra a semana anterior e contra a equipe manual. Só lê.
-// Uso: node scripts/garimpeira/relatorio.mjs [--dias 7]
+// Uso: node scripts/garimpeira/relatorio.mjs [--dias 7] [--motivos]   (as escolhas de HOJE sempre saem com o porquê)
 import fs from "fs";
 import { todos } from "./_db.mjs";
 import { familiaDoTitulo, norm } from "./categorias.mjs";
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const DIAS = +arg("--dias", 7);
+const MOTIVOS = process.argv.includes("--motivos");
+const hojeBRT = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
 const R = (v) => "R$ " + Number(v || 0).toFixed(2).replace(".", ",");
 const STOP = new Set("de da do das dos para com sem e o a os as em por kit un unidades unidade und pacote pack bebe infantil baby premium".split(" "));
 const tokens = (s) => new Set(norm(s).split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOP.has(w)));
@@ -24,13 +26,15 @@ const escolhas = (await todos(`offers?select=id,title,platform,price_current,sta
 const vistos = new Set(); const lista = [...escolhas, ...esc].filter((o) => !vistos.has(o.id) && vistos.add(o.id) && o.promo_meta?.garimpeira?.dia >= iso(DIAS).slice(0, 10));
 console.log(`ESCOLHAS DA GARIMPEIRA (últimos ${DIAS} dias): ${lista.length}`);
 let totU = 0, totC = 0;
-for (const o of lista.sort((a, b) => a.promo_meta.garimpeira.dia.localeCompare(b.promo_meta.garimpeira.dia))) {
+for (const o of lista.sort((a, b) => String(a.promo_meta.garimpeira.hora || a.promo_meta.garimpeira.dia).localeCompare(String(b.promo_meta.garimpeira.hora || b.promo_meta.garimpeira.dia)))) {
   const g = o.promo_meta.garimpeira;
   let u = 0, c = 0;
   if (o.platform === "amazon") { for (const v of amz) if (parecido(o.title, v.product_name) >= 0.7) { u += v.units || 0; c += Number(v.commission) || 0; } }
   else for (const v of vendas) if (v.source === o.platform && v.sold_at >= g.hora && parecido(o.title, v.product_name) >= 0.7) { u += v.units || 1; c += Number(v.commission) || 0; }
   totU += u; totC += c;
-  console.log(`${g.dia} ${o.platform.padEnd(6)} ${o.status.padEnd(9)} ${u ? `✅ ${u} vendidos ${R(c)}` : "· sem venda ainda"}${o.platform === "amazon" ? " (Amazon = mês inteiro, não só depois do post)" : ""} · ${o.title.slice(0, 60)}`);
+  const hBRT = g.hora ? new Date(new Date(g.hora).getTime() - 3 * 3600e3).toISOString().slice(11, 16) : '';
+  console.log(`${g.dia} ${hBRT} ${o.platform.padEnd(6)} ${o.status.padEnd(9)} ${u ? `✅ ${u} vendidos ${R(c)}` : "· sem venda ainda"}${o.platform === "amazon" ? " (Amazon = mês inteiro, não só depois do post)" : ""} · ${o.title.slice(0, 60)}`);
+  if (MOTIVOS || g.dia === hojeBRT) console.log(`      por quê: ${(g.pros || []).join("; ")}${g.curadoria ? " · " + g.curadoria : ""}`);
 }
 console.log(`Total casado: ${totU} unidades, ${R(totC)} de comissão (ML/Shopee só depois do horário do post).`);
 
