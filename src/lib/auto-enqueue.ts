@@ -74,8 +74,10 @@ function brtHour(): number {
 // fralda = 21% da geral e comissão caindo (ago R$3,7 mil > out R$2,1 mil); saúde do bebê 6% dos posts e 8% da venda;
 // amamentação 10% × 6%, brinquedo 6% × 3%. Fralda na geral: meta 13%, teto 15%, só marca forte (Huggies/Pampers);
 // o resto das fraldas fica pro grupo de Fraldas. Era 20% (22/Out).
-const META_FRALDA = 0.13;
-const TETO_FRALDA = 0.15;
+// 08/Dez (Garimpeira, Bruno: "faz o item 1, 2 e 3"): fralda Pampers/Huggies é o que mais vende (Amazon fralda M/G/XG
+// vendeu em 54 a 64% dos posts em 30 dias); era meta 13% / teto 15% (a equipe postava ~20%).
+const META_FRALDA = 0.20;
+const TETO_FRALDA = 0.25;
 const FRALDA_BOA = /huggies|pampers/i;
 // 26/Nov (estudo produtos, Bruno: "pode aplicar as 5"): saúde era 10% (com Bepantol/assadura dentro) e os aparelhos
 // (termômetro, aspirador nasal, umidificador) chegaram a 5% dos posts contra ~1% da equipe. Meta 6% + teto de aparelho 3%.
@@ -84,7 +86,7 @@ const SAUDE_APAR = /aspirador nasal|sugador|term[oô]metro|nebuliz|inalador|umid
 const TETO_SAUDE_APAR = 0.03;
 const SAUDE = /aspirador nasal|sugador nasal|term[oô]metro|nebuliz|inalador|esteriliz|aquecedor de mamadeira|umidificador|bepantol|pomada|assadura|desitin|weleda|hipogl|bab[aá] eletr|monitor de beb|ru[ií]do branco/i;
 // 26/Nov: lenço/algodão foi a 12% dos posts (equipe 3–5%, e vendia igual). Meta 4% e teto 5% (vale também pro campeão).
-const META_LENCO = 0.04;
+const META_LENCO = 0.06; // 08/Dez: 4% > 6% (lenço vendeu em 32% dos posts em 30 dias)
 const TETO_LENCO = 0.05;
 const LENCO = /len[çc]os? umedecid|toalhas? umedecid/i;
 const TETO_AMAMENTA = 0.06;
@@ -139,7 +141,8 @@ const ehEletroGrandeBom = (o: { title?: string | null; price_current?: number | 
 const META_ML = 0.45;
 const META_AMAZON = 0.33;
 // 20/Nov: Magalu entra nas Maternas (vitrine da Day, link sem API). Só aparece depois que o Chrome leu foto e preço.
-const META_MAGALU = 0.10;
+// 08/Dez (Garimpeira): 10% > 2%. Magalu deu R$ 63 de comissão em 30 dias com ~90 posts nas Maternas.
+const META_MAGALU = 0.02;
 // 25/Nov (Bruno: "pode colocar Magalu para rodar novamente nos grupos de ofertas mas coloca nos grupos de lar"):
 // no grupo do Lar a Magalu vira 30% (era o que a equipe postava de Magalu: lavanderia, cozinha, casa).
 const PERFIL_LAR = "9b2a012e-4d44-41b3-8f1c-896c55c57d18";
@@ -196,7 +199,7 @@ const META_CUPOM_DIA = 0;
 const META_CAMPEAO = 0.20;
 const CAMPEAO_INTERVALO_MS = 1 * 86400_000; // o mesmo campeão no máx. 1x por dia (era 3 dias até 12/11, Tio Patinhas: saía ~4% contra meta de 20%)
 const CAMPEAO_PRECO_FRESCO_MS = 6 * 3600_000; // Amazon: só reposta com preço conferido nas últimas 6h
-const META_ML_CARO = 0.12;
+const META_ML_CARO = 0.05; // 08/Dez: 12% > 5% (passeio no ML, mediana R$ 559, vendeu em 3% dos posts em 30 dias)
 const BEBE_CARO = /cadeira (de|para) (carro|auto)|cadeirinha|beb[eê] conforto|bab[aá] eletr|carrinho de beb|carrinho (de )?passeio|ber[çc]o|banheira|cercadinho|andador|canguru|monitor/i;
 const ehMlCaro = (o: Cand) => o.platform === "ml" && BEBE_CARO.test(o.title || "") && (o.price_current ?? 0) >= 100;
 function ehDataDupla(): boolean {

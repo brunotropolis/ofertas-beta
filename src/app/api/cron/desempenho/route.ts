@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
  */
 const GERAL_MATERNAS = "c3fa658f-fb1d-4a65-a978-3576506e62a0";
 // cota da geral em dia normal (auto-enqueue.ts: META_ML, META_AMAZON, META_MAGALU, META_SHOPEE)
-const COTA: Record<string, number> = { ml: 0.45, amazon: 0.33, magalu: 0.1, shopee: 0.08 };
+const COTA: Record<string, number> = { ml: 0.45, amazon: 0.33, magalu: 0.02, shopee: 0.15 }; // 08/Dez: Magalu 10% > 2%; Shopee 15% desde 05/12
 const NOME: Record<string, string> = { ml: "Mercado Livre", amazon: "Amazon", magalu: "Magalu", shopee: "Shopee" };
 
 const brtDia = (ms: number) => new Date(ms - 3 * 3600_000).toISOString().slice(0, 10);

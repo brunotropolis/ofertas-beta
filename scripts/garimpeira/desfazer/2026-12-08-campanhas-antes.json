@@ -1,0 +1,404 @@
+[
+ {
+  "id": "f8a639da-e33b-484f-9f83-51e28f342fad",
+  "name": "OFERTAS CUPONS",
+  "auto_window_end": 23,
+  "regras": {
+   "lojas": [
+    "ml",
+    "shopee",
+    "magalu",
+    "amazon",
+    "natura",
+    "avon"
+   ],
+   "nunca": [],
+   "marcas": [],
+   "so_marcas": false,
+   "categorias": [],
+   "so_promocao": false,
+   "teto_shopee": null,
+   "so_categorias": false,
+   "sem_marca_abaixo_de": null,
+   "shopee_generico_abaixo_de": null
+  }
+ },
+ {
+  "id": "c3fa658f-fb1d-4a65-a978-3576506e62a0",
+  "name": "OFERTAS MATERNAS",
+  "auto_window_end": 23,
+  "regras": {
+   "marcas": [
+    "burigotto",
+    "galzerano",
+    "cosco",
+    "kiddo",
+    "maxi baby",
+    "voyage",
+    "safety 1st",
+    "chicco",
+    "fisher price",
+    "clingo",
+    "motorola",
+    "philips",
+    "avent",
+    "infanti",
+    "tutti baby",
+    "multikids baby",
+    "mastela",
+    "dican",
+    "kuka",
+    "lillo",
+    "nuk",
+    "mam",
+    "tommee",
+    "dr brown",
+    "medela",
+    "lansinoh",
+    "carter",
+    "pimpolho",
+    "hering",
+    "buba",
+    "munchkin",
+    "skip hop",
+    "joie",
+    "graco",
+    "maxi cosi",
+    "abc design",
+    "litet",
+    "baby trend",
+    "kikkaboo",
+    "tip top",
+    "elian",
+    "comtac",
+    "bright starts",
+    "baby einstein",
+    "intelbras",
+    "girotondo",
+    "papi",
+    "ninho",
+    "nestle",
+    "aptamil",
+    "mustela",
+    "weleda",
+    "granado",
+    "johnson",
+    "pampers",
+    "huggies",
+    "bepantol",
+    "natura"
+   ],
+   "categorias": [
+    {
+     "meta": 20,
+     "nome": "Enxoval e equipamento de marca boa",
+     "teto": null,
+     "variar": true,
+     "palavras": [
+      "cadeira de alimenta",
+      "cadeira de refei",
+      "cadeira para alimenta",
+      "cadeira para refei",
+      "cadeira alimenta",
+      "cadeira refei",
+      "cadeirao",
+      "carrinho de beb",
+      "carrinho de passeio",
+      "carrinho passeio",
+      "travel system",
+      "berco",
+      "moises",
+      "cercad",
+      "chiqueir",
+      "baba eletr",
+      "monitor de beb",
+      "banheira",
+      "bomba de",
+      "bomba tira",
+      "tira leite",
+      "extrator de leite",
+      "mamadeira",
+      "esteriliz",
+      "aquecedor de mamadeira",
+      "body",
+      "bodies",
+      "macacao",
+      "kit enxoval",
+      "saco de dormir",
+      "cadeira de descanso",
+      "cadeira de balan",
+      "balanco eletrico",
+      "balanco autom",
+      "bebe conforto",
+      "cadeirinha",
+      "cadeira de carro",
+      "cadeira de auto",
+      "cadeira para carro",
+      "cadeira para auto",
+      "tapete de atividade",
+      "andador",
+      "canguru",
+      "sling",
+      "mochila maternidade",
+      "bolsa maternidade",
+      "trocador",
+      "comoda"
+     ],
+     "preco_max": 800,
+     "preco_min": 30,
+     "marca_primeiro": true
+    },
+    {
+     "loja": "natura.com",
+     "meta": 4,
+     "nome": "Natura (loja da Day)",
+     "teto": null,
+     "palavras": []
+    },
+    {
+     "meta": 2,
+     "nome": "Leite, fórmula e papinha",
+     "teto": null,
+     "palavras": [
+      "leite em po",
+      "formula infantil",
+      "nan",
+      "aptamil",
+      "milnutri",
+      "ninho",
+      "nestonutri",
+      "papinha",
+      "mucilon",
+      "cereal infantil",
+      "composto lacteo"
+     ]
+    },
+    {
+     "meta": 0,
+     "nome": "Lenço e algodão",
+     "teto": 5,
+     "palavras": [
+      "lencos umedecid",
+      "toalhas umedecid"
+     ]
+    },
+    {
+     "meta": 0,
+     "nome": "Aparelho de saúde (termômetro, aspirador nasal)",
+     "teto": 3,
+     "palavras": [
+      "aspirador nasal",
+      "sugador",
+      "termometro",
+      "nebuliz",
+      "inalador",
+      "umidificador",
+      "seringa",
+      "lavagem nasal",
+      "soro fisiol"
+     ]
+    }
+   ],
+   "teto_shopee": 18,
+   "so_categorias": false,
+   "sem_marca_abaixo_de": null,
+   "shopee_generico_abaixo_de": 20
+  }
+ },
+ {
+  "id": "5a6c841c-064d-403d-8fc4-cbc01b9cea2f",
+  "name": "ENXOVAL DESCOMPLICADO",
+  "auto_window_end": 23,
+  "regras": {
+   "lojas": [],
+   "nunca": [
+    "2 anos",
+    "3 anos",
+    "4 anos",
+    "5 anos",
+    "6 anos",
+    "7 anos",
+    "8 anos",
+    "10 anos",
+    "12 anos",
+    "14 anos",
+    "adulto",
+    "gestante",
+    "pet",
+    "cachorro",
+    "gato",
+    "boneca",
+    "brinquedo",
+    "fralda descartavel",
+    "fraldas descartaveis",
+    "pampers",
+    "huggies",
+    "turma da monica",
+    "babysec",
+    "mamypoko",
+    "sabao",
+    "amaciante",
+    "detergente",
+    "lava roupa",
+    "lava roupas",
+    "para roupas",
+    "tira manchas",
+    "shampoo",
+    "condicionador",
+    "lenco umedecido",
+    "lencos umedecidos",
+    "protetor de berco",
+    "kit berco"
+   ],
+   "marcas": [],
+   "so_marcas": false,
+   "categorias": [
+    {
+     "meta": 0,
+     "nome": "Enxoval e quarto",
+     "teto": null,
+     "palavras": [
+      "enxoval",
+      "body",
+      "bodies",
+      "macacao",
+      "mijao",
+      "cueiro",
+      "manta",
+      "toalha de banho",
+      "toalha com capuz",
+      "toalha fralda",
+      "fralda de pano",
+      "lencol de berco",
+      "lencol para berco",
+      "saida maternidade",
+      "saida de maternidade",
+      "bolsa maternidade",
+      "touca",
+      "luvinha",
+      "pagao",
+      "kit higiene",
+      "kit de higiene",
+      "banheira",
+      "trocador",
+      "fraldario",
+      "ninho",
+      "mosquiteiro",
+      "saco de dormir",
+      "bebe conforto",
+      "berco",
+      "carrinho de bebe",
+      "kit recem nascido",
+      "kit bebe"
+     ]
+    },
+    {
+     "meta": 0,
+     "nome": "Roupinha de bebê",
+     "teto": null,
+     "palavras": [
+      "roupa de bebe",
+      "roupinha",
+      "conjunto bebe",
+      "conjunto de bebe",
+      "pijama bebe",
+      "pijama de bebe",
+      "meia bebe",
+      "meias bebe",
+      "sapatinho",
+      "kit roupa bebe",
+      "conjunto rn",
+      "body rn",
+      "roupa rn",
+      "conjunto recem nascido"
+     ]
+    }
+   ],
+   "so_promocao": false,
+   "teto_shopee": null,
+   "so_categorias": true,
+   "sem_marca_abaixo_de": null,
+   "shopee_generico_abaixo_de": null
+  }
+ },
+ {
+  "id": "e57e215a-ea44-4afb-a72d-573d9d7fc027",
+  "name": "OFERTAS FRALDAS",
+  "auto_window_end": 23,
+  "regras": {
+   "lojas": [
+    "amazon",
+    "ml"
+   ],
+   "nunca": [],
+   "marcas": [
+    "pampers",
+    "huggies"
+   ],
+   "so_marcas": true,
+   "categorias": [
+    {
+     "meta": 27,
+     "nome": "G",
+     "teto": null,
+     "palavras": [
+      "g"
+     ]
+    },
+    {
+     "meta": 22,
+     "nome": "XG",
+     "teto": null,
+     "palavras": [
+      "xg"
+     ]
+    },
+    {
+     "meta": 20,
+     "nome": "M",
+     "teto": null,
+     "palavras": [
+      "m"
+     ]
+    },
+    {
+     "meta": 13,
+     "nome": "P",
+     "teto": null,
+     "palavras": [
+      "p"
+     ]
+    },
+    {
+     "meta": 10,
+     "nome": "XXG",
+     "teto": null,
+     "palavras": [
+      "xxg"
+     ]
+    },
+    {
+     "meta": 5,
+     "nome": "RN",
+     "teto": null,
+     "palavras": [
+      "rn"
+     ]
+    },
+    {
+     "meta": 3,
+     "nome": "XXXG",
+     "teto": null,
+     "palavras": [
+      "xxxg"
+     ]
+    }
+   ],
+   "so_promocao": false,
+   "teto_shopee": null,
+   "so_categorias": false,
+   "sem_marca_abaixo_de": null,
+   "shopee_generico_abaixo_de": null
+  }
+ }
+]
