@@ -91,8 +91,11 @@ const GAP_MAX_MS = 3000;
 // WAHA (26/Out, Bruno "manda ver" na opção moderada): os números mandam AO MESMO TEMPO, cada um nos seus grupos,
 // com 4–6s entre os PRÓPRIOS envios. Antes: fila única intercalada (1,5–3s entre envios = cada número a cada
 // ~10s) → post levava ~10 min pros 170 grupos; agora ~5 min com 3 números (e cai mais com chip novo).
-const GAP_NUMERO_MIN_MS = 2500; // + ~2s do próprio envio do cartão = ~1 msg a cada 5s por número (medido 26/10: 4–6s dava 6,9 min)
-const GAP_NUMERO_MAX_MS = 4000;
+// 08/12 (Bruno: "podemos espaçar um pouco o envio", depois do rate-overlimit nos 3 números às 10h36): 2,5–4s > 4–6s
+// (~1 msg a cada 7s por número; post da geral ~7 min) e o número que levar rate-overlimit respira 30s antes do próximo grupo.
+const GAP_NUMERO_MIN_MS = 4000; // + ~2s do próprio envio do cartão = ~1 msg a cada 5s por número (medido 26/10: 4–6s dava 6,9 min)
+const GAP_NUMERO_MAX_MS = 6000;
+const PAUSA_RATE_LIMIT_MS = 30_000;
 // Aviso de "rate-overlimit" vai pro WhatsApp do Bruno (só avisa, não pausa — decisão 19/Out)
 const ALERTA_CHAT = "554184302127@c.us";
 
@@ -729,7 +732,12 @@ export async function publishQueueItemForCampaign(
     // números em paralelo; cada um começa com uma folguinha sorteada pra não sair tudo no mesmo segundo
     await Promise.all([...filas.entries()].map(async ([u, lista]) => {
       await espera(0, 2000);
-      for (const g of lista) { await enviar(g, u); await espera(GAP_NUMERO_MIN_MS, GAP_NUMERO_MAX_MS); }
+      for (const g of lista) {
+        const antes = rateLimitados.get(u) ?? 0;
+        await enviar(g, u);
+        if ((rateLimitados.get(u) ?? 0) > antes) await espera(PAUSA_RATE_LIMIT_MS, PAUSA_RATE_LIMIT_MS + 5000);
+        else await espera(GAP_NUMERO_MIN_MS, GAP_NUMERO_MAX_MS);
+      }
     }));
   } else {
     for (const g of waList) { await enviar(g, ""); await espera(GAP_MIN_MS, GAP_MAX_MS); }
