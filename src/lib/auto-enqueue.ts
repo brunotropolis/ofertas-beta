@@ -24,7 +24,7 @@ import { comPlantao, emPausaPlantao, plantaoHoje } from "@/lib/plantao";
 import { caminhoDaUrl, pedirLeituraMagalu } from "@/lib/magalu";
 import { foraDoPerfil, MARCA_BOA, EQUIP, ALIMENTA, CASA, BELEZA, catDe } from "@/lib/regras-perfil";
 import { carregarBloqueios, motivoBloqueio } from "@/lib/bloqueados";
-import { lerRegras, categoriaDe, palavraQueCasou, temMarca, foraDasRegras, type RegrasCampanha, type CategoriaRegra } from "@/lib/regras-campanha";
+import { lerRegras, categoriaDe, palavraQueCasou, temMarca, foraDasRegras, grupoLoja, type RegrasCampanha, type CategoriaRegra } from "@/lib/regras-campanha";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type DB = SupabaseClient<any>;
@@ -146,7 +146,8 @@ const META_MAGALU = 0.02;
 // 25/Nov (Bruno: "pode colocar Magalu para rodar novamente nos grupos de ofertas mas coloca nos grupos de lar"):
 // no grupo do Lar a Magalu vira 30% (era o que a equipe postava de Magalu: lavanderia, cozinha, casa).
 const PERFIL_LAR = "9b2a012e-4d44-41b3-8f1c-896c55c57d18";
-const metaMagalu = (perfil: string | null) => (perfil === PERFIL_LAR ? 0.30 : META_MAGALU);
+// 08/Dez (Garimpeira, Bruno: "faz isso"): Lar 30% > 10% (concorrentes quase não postam Magalu em casa: 49 de 5.800)
+const metaMagalu = (perfil: string | null) => (perfil === PERFIL_LAR ? 0.10 : META_MAGALU);
 const CANAL_REF = "@promocaozinha"; // canal do Telegram mais parecido com o grupo real
 const CANAL_FRESCO_MS = 6 * 3600_000; // item do canal vale se chegou nas últimas 6h (canal parado → cai nos coletores)
 const isFralda = (t: string | null) => /\bfralda/i.test(t || "");
@@ -160,7 +161,7 @@ const chaveProduto = (t: string | null) => (t || "").toLowerCase().normalize("NF
 
 interface Cand {
   id: string; title: string | null; platform: string | null; source: string;
-  kind?: string | null; url?: string | null; discount_pct?: number | null; price_current?: number | null; price_original?: number | null;
+  kind?: string | null; url?: string | null; affiliate_url?: string | null; discount_pct?: number | null; price_current?: number | null; price_original?: number | null;
   coupon_code?: string | null;
   extra_text?: string | null; promo_meta?: Record<string, unknown> | null;
   geek?: boolean;
@@ -220,13 +221,13 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
   // o que o automático já pôs hoje (publicado + na fila)
   const { data: hoje } = await db
     .from("publication_queue")
-    .select("offer:offers(title, platform, kind, source, url, campeao, price_current, perfil_id)")
+    .select("offer:offers(title, platform, kind, source, url, affiliate_url, campeao, price_current, perfil_id)")
     .is("created_by", null)
     .contains("campaign_ids", [c.id])
     .gte("created_at", dayStart)
     .limit(500);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const feitos = ((hoje ?? []) as any[]).map((r) => r.offer).filter(Boolean) as { title: string | null; platform: string | null; kind?: string | null; source?: string | null; url?: string | null; campeao?: boolean; price_current?: number | null }[];
+  const feitos = ((hoje ?? []) as any[]).map((r) => r.offer).filter(Boolean) as { title: string | null; platform: string | null; kind?: string | null; source?: string | null; url?: string | null; affiliate_url?: string | null; campeao?: boolean; price_current?: number | null }[];
   let total = feitos.length;
   let nCampeoes = feitos.filter((o) => o.campeao).length;
   let nMlCaro = feitos.filter((o) => ehMlCaro(o as Cand)).length;
@@ -259,6 +260,8 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
     if (k.variar) { const tp = k.nome + ":" + (palavraQueCasou(k.palavras, o.title) ?? ""); nTipo.set(tp, (nTipo.get(tp) ?? 0) + 1); }
   };
   feitos.forEach(contaCat);
+  const nLoja = new Map<string, number>();
+  feitos.forEach((o) => { const g = grupoLoja(o); nLoja.set(g, (nLoja.get(g) ?? 0) + 1); });
   const tiposGadget = new Set(feitos.filter((o) => ehGadget(o.title)).map((o) => tipoGadget(o.title)));
   // 11/11: Shopee paga comissão extra de 6% até 12/11 (API shopeeOfferV2, Mãe e Bebê incluso) → 1/3 dos produtos
   const metaShopee1111 = ehDia1111() && c.perfil_id === PERFIL_MATERNAS ? 0.33 : 0;
@@ -278,7 +281,7 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
 
   const dupla = ehDataDupla();
   // 26/Nov: extra_text e promo_meta entram pra lista de bloqueio e venda internacional (bloqueados.ts)
-  const campos = "id, title, platform, source, kind, url, discount_pct, price_current, price_original, coupon_code, extra_text, promo_meta";
+  const campos = "id, title, platform, source, kind, url, affiliate_url, discount_pct, price_current, price_original, coupon_code, extra_text, promo_meta";
   const bloqueios = await carregarBloqueios(db);
   const base = () => db.from("offers").select(campos).eq("perfil_id", c.perfil_id!).eq("status", "draft")
     .eq("kind", "produto").not("image_url", "is", null).not("affiliate_url", "is", null);
@@ -304,6 +307,14 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
   const ordenar = (l: Cand[]) => (dupla ? l.sort((a, b) => desconto(b) - desconto(a)) : l.sort((a, b) => pref(b) - pref(a)));
   const poolCanal = ordenar((canal ?? []) as Cand[]);
   const poolCol = ordenar((coletores ?? []) as Cand[]);
+  // 08/Dez: Natura e parceiros (Awin/Lomadee) entram aos montes e saíam do top 300 dos coletores; com meta_lojas,
+  // busca um lote só deles (72h) pra cota ter de onde tirar
+  if (R?.meta_lojas && Object.keys(R.meta_lojas).length) {
+    const { data: rede } = await base().eq("source", "auto").is("platform", null)
+      .gte("created_at", new Date(Date.now() - 72 * 3600_000).toISOString()).order("created_at", { ascending: false }).limit(400);
+    const ja = new Set(poolCol.map((x) => x.id));
+    poolCol.push(...ordenar(((rede ?? []) as Cand[]).filter((x) => !ja.has(x.id))));
+  }
   if (ehDiaFritar() && c.perfil_id === PERFIL_MATERNAS) {
     const { data: doGeek } = await db.from("offers").select(campos).eq("perfil_id", PERFIL_GEEK).eq("status", "draft")
       .eq("kind", "produto").not("image_url", "is", null).not("affiliate_url", "is", null).in("source", ["auto", "telegram"])
@@ -426,6 +437,10 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
       if (!o) { const i = poolGadgetGeek.findIndex((x) => !jaFoi(x)); if (i >= 0) o = poolGadgetGeek.splice(i, 1)[0]; }
       if (o) tiposGadget.add(tipoGadget(o.title));
     }
+    if (!o && R?.meta_lojas) {
+      const atras = Object.entries(R.meta_lojas).map(([g, m]) => [g, (nLoja.get(g) ?? 0) / t - m / 100] as [string, number]).filter(([, d]) => d < 0).sort((x, y) => x[1] - y[1]);
+      for (const [g] of atras) { o = pega((x) => grupoLoja(x) === g && (x.price_current ?? 0) > 0 && (x.price_current ?? 0) <= 250); if (o) break; } // até R$ 250 (mediana dos concorrentes ~R$ 60)
+    }
     if (!o && R) {
       // categoria mais atrasada na cota primeiro; dentro dela, faixa de preço, desconto mínimo, marca e variação
       const ordem = R.categorias.filter((k) => k.meta > 0).map((k) => [k, (nCat.get(k.nome) ?? 0) / t - k.meta / 100] as [CategoriaRegra, number]).filter(([, d]) => d < 0).sort((a, b) => a[1] - b[1]);
@@ -464,6 +479,7 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
     if (pid) idsUsados.add(pid);
     if (o.source === "telegram") nTele++; else if (o.source === "auto") nAuto++;
     { const tt = o.title || ""; if (SAUDE.test(tt)) nSaude++; if (LENCO.test(tt)) nLenco++; if (AMAMENTA.test(tt)) nAmamenta++; if (BRINQUEDO.test(tt)) nBrinq++; if (ehGadget(tt)) nGadget++; contaCat(o); if (ehEquip(o)) { nEquip++; const k = tipoEquip(o.title); tiposEquip.set(k, (tiposEquip.get(k) ?? 0) + 1); } if (ehNatura(o)) nNatura++; if (ALIMENTA.test(tt)) nAlimenta++; if (SAUDE_APAR.test(tt)) nSaudeApar++; }
+    { const g = grupoLoja(o); nLoja.set(g, (nLoja.get(g) ?? 0) + 1); }
     total++; if (isFralda(o.title)) fraldas++; if (o.platform === "amazon") amazons++; if (o.platform === "ml") mls++; if (o.platform === "shopee") shopees++; if (o.platform === "magalu") magalus++;
     if (ehMlCaro(o)) nMlCaro++;
     if (o.geek) nGeek++;

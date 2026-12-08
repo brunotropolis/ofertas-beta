@@ -49,6 +49,16 @@ export interface RegrasCampanha {
   so_marcas?: boolean;
   /** Fraldas: só produto em promoção (menor preço do mês, desconto ≥15% ou bem abaixo da mediana) */
   so_promocao?: boolean;
+  /** 08/Dez (Garimpeira, Bruno: "faz isso"): piso % por grupo de loja (natura, parceiros = Awin/Lomadee/Rakuten fora da Natura) */
+  meta_lojas?: Record<string, number>;
+}
+
+/** grupo de loja pra meta_lojas: natura, parceiros (rede de afiliado) ou a plataforma */
+export function grupoLoja(o: { platform?: string | null; url?: string | null; affiliate_url?: string | null }): string {
+  const l = `${o.url ?? ""} ${o.affiliate_url ?? ""}`.toLowerCase();
+  if (/natura.com/.test(l)) return "natura";
+  if (/awin1.com|lmdee.link|lomadee.com|linksynergy.com/.test(l)) return "parceiros";
+  return (o.platform || "outra").toLowerCase();
 }
 
 /** loja da oferta pelo campo platform ou pelo link */
@@ -134,5 +144,6 @@ export function lerRegras(v: unknown): RegrasCampanha | null {
     nunca: Array.isArray(r.nunca) ? r.nunca.map(String).filter(Boolean) : [],
     lojas: Array.isArray(r.lojas) ? r.lojas.map((x) => String(x).toLowerCase().trim()).filter(Boolean) : [],
     so_marcas: !!r.so_marcas, so_promocao: !!r.so_promocao,
+    meta_lojas: r.meta_lojas && typeof r.meta_lojas === "object" ? Object.fromEntries(Object.entries(r.meta_lojas).map(([k, v]) => [k.toLowerCase(), Number(v) || 0]).filter(([, v]) => (v as number) > 0)) : undefined,
   };
 }
