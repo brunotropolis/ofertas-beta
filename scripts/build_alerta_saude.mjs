@@ -87,8 +87,23 @@ if (r.statusCode >= 300) {
       mudaConfirmado('camp:' + c.id, c.luz === 'vermelho', c.nome + ': ' + c.motivo, c.nome + ': voltou a postar');
     }
   }
+  // 10/12 (Bruno: "toda hora recebo variação de score, muda rápido demais"): a nota passeava em volta de 60 (59, 60, 59) e
+  // cada virada era uma mensagem. Agora: só avisa nota ABAIXO DE 50 há 1h seguida, das 8h às 21h, no máximo 1x por dia por
+  // número, e não manda mais "voltou". Queda de verdade (desconectou) segue no aviso 'num:' acima.
+  st.nota = st.nota || {};
+  const hNota = brt.getUTCHours();
   for (const [url, s] of Object.entries(scores)) {
-    muda('score:' + url, s.score < 60, 'Número final ' + s.fim + ': score caiu pra ' + s.score + ' (' + s.motivos.join(', ') + ')', 'Número final ' + s.fim + ': score voltou pra ' + s.score);
+    delete st.estado['score:' + url];
+    const a = st.nota[url] || { desde: 0, aviso: 0 };
+    if (s.score >= 50) a.desde = 0;
+    else {
+      a.desde = a.desde || Date.now();
+      if (Date.now() - a.desde >= 3600000 && hNota >= 8 && hNota < 21 && Date.now() - a.aviso > 24 * 3600000) {
+        linhas.push('🟡 Número final ' + s.fim + ': nota ' + s.score + ' há mais de 1h (' + s.motivos.join(', ') + ')');
+        a.aviso = Date.now();
+      }
+    }
+    st.nota[url] = a;
   }
 }
 
