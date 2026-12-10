@@ -134,7 +134,7 @@ export async function saudePerfil(db: SupabaseClient<any> | Any, id: string) {
     const naJanela = minBrt >= ini && minBrt < fim && !emPausaPlantao(Math.floor(minBrt / 60), id);
     const [{ data: ult }, { data: fila }, { count: hoje }] = await Promise.all([
       db.from("publication_log").select("sent_at").eq("campaign_id", c.id).eq("status", "success").order("sent_at", { ascending: false }).limit(1).maybeSingle(),
-      db.from("publication_queue").select("id, status, created_at").contains("campaign_ids", [c.id]).in("status", ["pending", "publishing"]).order("created_at", { ascending: true }).limit(20),
+      db.from("publication_queue").select("id, status, created_at, scheduled_at").contains("campaign_ids", [c.id]).or(`status.eq.publishing,scheduled_at.is.null,scheduled_at.lte.${new Date(agora).toISOString()}`).in("status", ["pending", "publishing"]).order("created_at", { ascending: true }).limit(20),
       db.from("publication_queue").select("id", { count: "exact", head: true }).contains("campaign_ids", [c.id]).eq("status", "published").is("created_by", null).gte("published_at", inicioHoje),
     ]);
     const timer = Math.max(c.timer_minutes ?? 15, intervaloFimDeSemana(c) ?? 0);
@@ -153,7 +153,7 @@ export async function saudePerfil(db: SupabaseClient<any> | Any, id: string) {
       const { data: u } = await db.from("publication_log").select("sent_at").eq("queue_id", i.id).order("sent_at", { ascending: false }).limit(1).maybeSingle();
       return u?.sent_at ? (agora - Date.parse(u.sent_at)) / 60000 : (agora - Date.parse(i.created_at)) / 60000 - timer;
     }));
-    const esperandoMin = itens.filter((i) => i.status === "pending").map((i) => (agora - Date.parse(i.created_at)) / 60000);
+    const esperandoMin = itens.filter((i) => i.status === "pending").map((i) => (agora - Math.max(Date.parse(i.created_at), i.scheduled_at ? Date.parse(i.scheduled_at) : 0)) / 60000) // 10/12: agendado pra depois não é fila travada (aviso do 12.12 gerou alarme falso);
     const tetoOk = (hoje ?? 0) >= (c.auto_daily_cap != null ? c.auto_daily_cap : 9999);
     const geral = (c.categoria ?? "geral") === "geral";
     let luz: Luz = "verde", motivo = "Postando normalmente";
