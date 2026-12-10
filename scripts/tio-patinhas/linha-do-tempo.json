@@ -229,6 +229,11 @@
       "data": "2026-12-08",
       "tipo": "sistema",
       "o_que": "Lar e Mae (Bruno: \"faz isso\"): 46 > 12 posts/dia cada, janela 8h-23h > 8h-21h. Mae: kit presente 15% (ate R$ 250, ate 24/12), perfume 25, cabelo 25, pele 25, aparelhos 5, maquiagem 5, bem-estar 0; piso Natura 20% e parceiros Awin/Lomadee 15%. Lar: Magalu 30>10%, limpeza 30, cozinha 30, organizacao 15, cama/banho 15, eletroportatil 10, eletro grande 0, parceiros 10%. Commit 05436ee. Medir 09-15/12: cliques por post e vendas Natura/Awin/Lomadee nos dois grupos, saidas."
+    },
+    {
+      "data": "2026-12-10",
+      "tipo": "sistema",
+      "o_que": "Lar e Mae 12 > 24 posts/dia (a cada 30 min); trava das 21h tambem no envio; ML caro 5 > 12% e ML basico (pomada, sabao, amaciante) 8% na geral; coletor do ML voltou (estava sem login desde 07/12, zero produto novo de ML 07-10/12). Commit 1a601c6. Medir ate 17/12."
     }
   ]
 }
