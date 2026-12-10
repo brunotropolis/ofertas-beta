@@ -27,6 +27,14 @@ const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
 const mesAgora = +hoje.slice(5, 7);
 const R = (v) => (v == null ? "?" : "R$ " + Number(v).toFixed(2).replace(".", ","));
 
+// lista de bloqueio do painel (mesma regra do src/lib/bloqueados.ts): o publicador barra, então nem entra na pauta
+const BLOQ = (await todos(`produtos_bloqueados?select=id,termo,excecao,perfil_id&ativo=is.true&order=id`)).filter((b) => !b.perfil_id || b.perfil_id === PERFIL);
+const semAcento = (t) => (t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ");
+const bloqueado = (titulo) => {
+  const t = semAcento(titulo);
+  return BLOQ.find((b) => { const x = semAcento(b.termo).trim(); return x && t.includes(x) && !(b.excecao || "").split("|").map((e) => semAcento(e).trim()).filter(Boolean).some((e) => t.includes(e)); })?.termo ?? null;
+};
+
 // ---------------------------------------------------------------- agendar
 if (tem("--agendar")) {
   const arq = arg("--agendar");
@@ -43,6 +51,8 @@ if (tem("--agendar")) {
   for (const [i, it] of itens.entries()) {
     let quando = new Date(base.getTime() + (ini * 60 + i * passo) * 60e3);
     if (quando.getTime() < agoraMs) quando = new Date(agoraMs + i * 20 * 60e3); // horário já passou: espalha a partir de agora
+    const bl = bloqueado(it.titulo);
+    if (bl) { console.log(`#${it.n} FORA: lista de bloqueio (${bl}) · ${it.titulo.slice(0, 60)}`); continue; }
     let offerId = it.offer_id;
     if (!offerId) {
       const r = await fetch("https://app.buscadorgeek.com.br/api/ingest", {
@@ -163,6 +173,7 @@ const vistos = new Set();
 const out = [];
 for (const c of cand) {
   const k = [...tokens(c.titulo)].slice(0, 6).join(" ");
+  if (bloqueado(c.titulo)) continue;
   if (!k || vistos.has(k + c.plataforma)) continue; vistos.add(k + c.plataforma);
   let fam = familiaDoTitulo(c.titulo);
   if (fam === "Outros" && c.familia_busca) fam = c.familia_busca;
