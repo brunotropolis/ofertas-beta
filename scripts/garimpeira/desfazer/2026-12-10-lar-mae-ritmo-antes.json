@@ -1,0 +1,18 @@
+[
+  {
+    "id": "6ce489b0-dcfe-4726-a4a8-83eb6ba7ca21",
+    "name": "OFERTAS LAR",
+    "timer_minutes": 15,
+    "auto_daily_cap": 12,
+    "auto_window_start": 8,
+    "auto_window_end": 21
+  },
+  {
+    "id": "ef8ac9bc-12eb-4a29-bc52-1514eff658ba",
+    "name": "OFERTAS MÃE",
+    "timer_minutes": 15,
+    "auto_daily_cap": 12,
+    "auto_window_start": 8,
+    "auto_window_end": 21
+  }
+]

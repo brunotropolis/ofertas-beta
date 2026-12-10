@@ -23,6 +23,7 @@ import { buildCouponCaption, buildMaternityCaption, isFralda, type PromoMeta } f
 import { loadCuponsDoDia, melhorCupom } from "@/lib/cupom-do-dia";
 import { CAMPANHA_CODIGO, LNKS_ETIQUETA, codigoCampanha, comGrupo, grupoNoLnks, linkDaLoja, linkLnks, lojaDoLink, marcaGrupo, nomeDaLoja, corDaLoja } from "@/lib/encurtar";
 import { intervaloFimDeSemana } from "@/lib/fim-de-semana";
+import { comPlantao, emPausaPlantao } from "@/lib/plantao";
 
 const EVO_URL = process.env.EVOLUTION_API_URL!;
 const EVO_KEY = process.env.EVOLUTION_API_KEY!;
@@ -513,11 +514,31 @@ async function campaignIsDue(db: DB, campaign: Campaign): Promise<boolean> {
   return elapsedMin >= (manha ? Math.min(campaign.timer_minutes, 2) : campaign.timer_minutes);
 }
 
-async function pickNextForCampaign(db: DB, campaignId: string): Promise<QueueItem | null> {
+/** 10/Dez (Bruno: "como é enviado posts depois do horário já definido?"): a janela só era vista ao ENTRAR na fila.
+ *  Agora vale também na hora de enviar. O Brunotropolis (geek) fica como estava. */
+function foraDaJanela(campaign: Campaign): { ini: number; fim: number } | null {
+  if (!campaign.perfil_id || campaign.perfil_id === PERFIL_GEEK || campaign.auto_window_end == null) return null;
+  if (ehDiaFritar()) return null; // dia de fritar (11/11) tem janela própria no auto-enqueue
+  const c = comPlantao(campaign);
+  const ini = c.auto_window_start ?? 8, fim = c.auto_window_end ?? 24;
+  const h = new Date(Date.now() - 3 * 3600_000).getUTCHours();
+  return h < ini || h >= fim || emPausaPlantao(h, c.perfil_id) ? { ini, fim } : null;
+}
+/** fora da janela só sai o que uma pessoa mandou postar: sem hora marcada, ou marcado de propósito pra fora dela.
+ *  Automático e agendado que atrasou esperam a manhã. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function podeForaDaJanela(q: any, j: { ini: number; fim: number }): boolean {
+  if (!q?.created_by) return false;
+  if (!q.scheduled_at) return true;
+  const h = new Date(Date.parse(q.scheduled_at) - 3 * 3600_000).getUTCHours();
+  return h < j.ini || h >= j.fim;
+}
+
+async function pickNextForCampaign(db: DB, campaignId: string, fora: { ini: number; fim: number } | null = null): Promise<QueueItem | null> {
   const nowIso = new Date().toISOString();
   const { data: items } = await db
     .from("publication_queue")
-    .select("id, offer_id, campaign_ids, scheduled_at, status, offer:offers(kind, promo_meta)")
+    .select("id, offer_id, campaign_ids, scheduled_at, status, created_by, offer:offers(kind, promo_meta)")
     .in("status", ["pending"])
     .contains("campaign_ids", [campaignId])
     .or(`scheduled_at.is.null,scheduled_at.lte.${nowIso}`)
@@ -537,6 +558,12 @@ async function pickNextForCampaign(db: DB, campaignId: string): Promise<QueueIte
     .eq("status", "published").contains("campaign_ids", [campaignId])
     .order("published_at", { ascending: false }).limit(1).maybeSingle();
   if (especial(ultimo) && ordem.some((q) => !especial(q))) ordem = [...ordem.filter((q) => !especial(q)), ...ordem.filter(especial)];
+  if (fora) {
+    // cupom automático que não saiu no horário não serve mais de manhã: sai da fila (só o que é dessa campanha sozinha)
+    const velhos = ordem.filter((q) => !q.created_by && !q.scheduled_at && q.offer?.kind === "cupom" && q.campaign_ids?.length === 1).map((q) => q.id);
+    if (velhos.length) await db.from("publication_queue").update({ status: "error", error_message: "cupom não saiu dentro do horário" }).in("id", velhos).eq("status", "pending");
+    ordem = ordem.filter((q) => podeForaDaJanela(q, fora));
+  }
   for (const item of ordem) {
     const { count } = await db
       .from("publication_log")
@@ -828,10 +855,11 @@ export async function tickAll(db: DB): Promise<TickResult> {
   for (const campaign of camps) {
     try {
       if (ehDia1111() && campaign.perfil_id === PERFIL_GEEK) continue; // 11/11: nada no Brunotropolis (Bruno, 10/Nov)
+      const fora = foraDaJanela(campaign);
       if (!(await campaignIsDue(db, campaign))) continue;
       result.campaigns_due++;
 
-      const item = await pickNextForCampaign(db, campaign.id);
+      const item = await pickNextForCampaign(db, campaign.id, fora);
       if (!item) continue;
 
       await db.from("publication_queue").update({ status: "publishing" }).eq("id", item.id);

@@ -22,6 +22,9 @@ const FORA = {
 // 26/11 (estudo produtos, Bruno: "pode aplicar as 5"): além das ofertas por categoria, 1 busca por rodada de
 // enxoval/equipamento de marca conhecida pras Maternas (o que a equipe postava e o robô parou). Só marca boa, R$ 60 a 1.500.
 const BUSCAS_ML = ['cadeira de alimentacao burigotto', 'cadeira de alimentacao maxi baby', 'cadeira de alimentacao galzerano', 'carrinho de bebe burigotto', 'carrinho de bebe cosco', 'carrinho de bebe galzerano', 'travel system safety 1st', 'baba eletronica motorola', 'baba eletronica maxi baby', 'berco portatil burigotto', 'berco portatil galzerano', 'banheira bebe burigotto', 'bomba tira leite medela', 'bomba tira leite philips avent', 'mamadeira philips avent', 'kit mamadeira lillo', 'bebe conforto cosco', 'cadeirinha carro burigotto', 'cadeira de descanso fisher price', 'cadeira de balanco bebe mastela', 'kit body bebe carters'];
+// 10/12 (Bruno: "colocar mais posts lá, não simplesmente cortar"): básico de bebê que vende no ML, R$ 10 a 130.
+const BUSCAS_BASICO = ['pomada bepantol baby', 'pomada hipoglos bebe', 'pomada desitin bebe', 'sabao liquido roupa de bebe', 'sabao liquido omo puro cuidado', 'amaciante bebe', 'amaciante comfort puro cuidado', 'lava roupas ola baby'];
+const BASICO_OK = /bepantol|hipogl|desitin|sab[aã]o|lava.?roupas|amaciante/i;
 const MARCA_BOA = /burigotto|galzerano|cosco|kiddo|maxi ?baby|voyage|safety 1st|chicco|fisher.?price|clingo|motorola|philips|avent|infanti\b|tutti baby|multikids|mastela|dican|\bkuka\b|lillo|\bnuk\b|\bmam\b|tommee|dr\.? ?brown|medela|lansinoh|carter|pimpolho|hering|\bbuba\b|munchkin|skip ?hop|\bjoie\b|graco|maxi-?cosi|abc design|litet|intelbras|bright starts|baby einstein/i;
 const args = process.argv.slice(2).map(a => `ofertas-${a}`).filter(a => CATS[a]);
 const perfis = args.length ? args : Object.keys(CATS);
@@ -80,6 +83,10 @@ async function gerarLinks(page, urls) {
         l.forEach(p => { p.equipamento = true; });
         prods.push(...l);
         console.log(perfil, 'busca', kw, l.length, 'de marca boa');
+        const kb = sorteia(BUSCAS_BASICO, 1)[0];
+        const lb = (await lerOfertas(page, 'https://lista.mercadolivre.com.br/' + kb.replace(/ /g, '-'))).filter(p => BASICO_OK.test(p.titulo) && p.preco >= 10 && p.preco <= 130).slice(0, 8);
+        prods.push(...lb);
+        console.log(perfil, 'basico', kb, lb.length);
       }
       const unicos = [...new Map(prods.map(p => [p.mlb, p])).values()];
       if (!unicos.length) { console.log(perfil, 'nada (captcha?)'); continue; }

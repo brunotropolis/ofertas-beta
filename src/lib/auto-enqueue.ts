@@ -200,7 +200,11 @@ const META_CUPOM_DIA = 0;
 const META_CAMPEAO = 0.20;
 const CAMPEAO_INTERVALO_MS = 1 * 86400_000; // o mesmo campeão no máx. 1x por dia (era 3 dias até 12/11, Tio Patinhas: saía ~4% contra meta de 20%)
 const CAMPEAO_PRECO_FRESCO_MS = 6 * 3600_000; // Amazon: só reposta com preço conferido nas últimas 6h
-const META_ML_CARO = 0.05; // 08/Dez: 12% > 5% (passeio no ML, mediana R$ 559, vendeu em 3% dos posts em 30 dias)
+const META_ML_CARO = 0.12; // 10/Dez (Bruno: "aplique todos os ajustes"): 5% > 12%. Venda de R$ 200+ é ~42% da comissão do ML; o corte de 08/12 olhou % de post que vende, não quanto paga
+// 10/Dez: básico de bebê no ML (pomada, sabão e amaciante): vendia sem a gente postar; 12 grupos concorrentes postam sabão. Só geral das Maternas.
+const META_ML_BASICO = 0.08;
+const ML_BASICO = /bepantol|hipogl|desitin|pomada|sab[aã]o (l[ií]quido|em p[oó])|lava.?roupas|amaciante/i;
+const ehMlBasico = (o: Cand) => o.platform === "ml" && ML_BASICO.test(o.title || "") && (o.price_current ?? 0) > 0 && (o.price_current ?? 0) <= 130;
 const BEBE_CARO = /cadeira (de|para) (carro|auto)|cadeirinha|beb[eê] conforto|bab[aá] eletr|carrinho de beb|carrinho (de )?passeio|ber[çc]o|banheira|cercadinho|andador|canguru|monitor/i;
 const ehMlCaro = (o: Cand) => o.platform === "ml" && BEBE_CARO.test(o.title || "") && (o.price_current ?? 0) >= 100;
 function ehDataDupla(): boolean {
@@ -231,6 +235,7 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
   let total = feitos.length;
   let nCampeoes = feitos.filter((o) => o.campeao).length;
   let nMlCaro = feitos.filter((o) => ehMlCaro(o as Cand)).length;
+  let nMlBasico = feitos.filter((o) => ehMlBasico(o as Cand)).length;
   let fraldas = feitos.filter((o) => isFralda(o.title)).length;
   let amazons = feitos.filter((o) => o.platform === "amazon").length;
   let mls = feitos.filter((o) => o.platform === "ml").length;
@@ -466,6 +471,7 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
     if (!o && shopees / t < metaShopee) o = pega((x) => x.platform === "shopee");
     if (!o && magalus / t < (mixBlack ? 0.12 : metaMagalu(c.perfil_id))) o = pega((x) => x.platform === "magalu");
     if (!o && mls / t < metaMl && nMlCaro / t < META_ML_CARO) o = pega(ehMlCaro);
+    if (!o && maternas && mls / t < metaMl && nMlBasico / t < META_ML_BASICO) o = pega(ehMlBasico);
     if (!o && mls / t < metaMl) o = pega((x) => x.platform === "ml");
     if (!o && amazons / t < metaAmazon) o = pega((x) => x.platform === "amazon");
     if (!o) {
@@ -482,6 +488,7 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
     { const g = grupoLoja(o); nLoja.set(g, (nLoja.get(g) ?? 0) + 1); }
     total++; if (isFralda(o.title)) fraldas++; if (o.platform === "amazon") amazons++; if (o.platform === "ml") mls++; if (o.platform === "shopee") shopees++; if (o.platform === "magalu") magalus++;
     if (ehMlCaro(o)) nMlCaro++;
+    if (ehMlBasico(o)) nMlBasico++;
     if (o.geek) nGeek++;
   }
   return escolhidos;
