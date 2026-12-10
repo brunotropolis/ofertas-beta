@@ -234,6 +234,11 @@
       "data": "2026-12-10",
       "tipo": "sistema",
       "o_que": "Lar e Mae 12 > 24 posts/dia (a cada 30 min); trava das 21h tambem no envio; ML caro 5 > 12% e ML basico (pomada, sabao, amaciante) 8% na geral; coletor do ML voltou (estava sem login desde 07/12, zero produto novo de ML 07-10/12). Commit 1a601c6. Medir ate 17/12."
+    },
+    {
+      "data": "2026-12-10",
+      "tipo": "fonte",
+      "o_que": "Mercado Livre sem o PC: servidor pega os produtos dos grupos concorrentes de hora em hora e troca pelo nosso link (promo_meta.origem=concorrentes); login reserva no robo do ML. Medir ate 17/12."
     }
   ]
 }
