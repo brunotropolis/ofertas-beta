@@ -239,6 +239,11 @@
       "data": "2026-12-10",
       "tipo": "fonte",
       "o_que": "Mercado Livre sem o PC: servidor pega os produtos dos grupos concorrentes de hora em hora e troca pelo nosso link (promo_meta.origem=concorrentes); login reserva no robo do ML. Medir ate 17/12."
+    },
+    {
+      "data": "2026-12-14",
+      "tipo": "fonte",
+      "o_que": "Exclusivas Amazon da planilha 13-20/12 entram no ar: Maternas 15, Lar 20, Mae 13."
     }
   ]
 }
