@@ -37,7 +37,16 @@ const so = (x) => String(x || '').split('@')[0].replace(/\\D/g, '');
 const fone = (p) => so(p && (p.phoneNumber || p.pn || (String(p.id || '').endsWith('@c.us') ? p.id : '')));
 const nosso = (n) => NOSSOS.has(n) || NOSSOS.has(n.replace(/^(55\\d\\d)9(\\d{8})$/, '$1$2'));
 const get = async (url, key) => { const r = await h.httpRequest({ url, headers: { 'X-Api-Key': key }, json: true, timeout: 120000 }); return Array.isArray(r) ? r : Object.values(r || {}); };
-const avisar = async (texto) => h.httpRequest({ url: 'https://gate.whapi.cloud/messages/text', method: 'POST', headers: { Authorization: 'Bearer ' + WHAPI, 'content-type': 'application/json' }, body: { to: '554184302127', body: '🕵️ *Espiões Ofertas*\\n\\n' + texto }, json: true, ignoreHttpStatusErrors: true, timeout: 30000 });
+// 10/12: avisos vão pra Central de Avisos (celnuvem/avisos). Urgente só se a Central falhar sai direto pelo WHAPI.
+const avisar = async (a) => {
+  let ok = 0;
+  try {
+    const w = await h.httpRequest({ url: 'https://avisos.brunotropolis.com.br/avisar', method: 'POST', headers: { 'x-avisos-secret': ${JSON.stringify(env.AVISOS_SECRET)}, 'content-type': 'application/json' }, body: { origem: 'Ofertas', chave: a.chave, nivel: a.nivel, texto: a.texto }, json: true, returnFullResponse: true, ignoreHttpStatusErrors: true, timeout: 30000 });
+    ok = w.statusCode;
+  } catch (e) {}
+  if (ok !== 200 && a.nivel === 'urgente') await h.httpRequest({ url: 'https://gate.whapi.cloud/messages/text', method: 'POST', headers: { Authorization: 'Bearer ' + WHAPI, 'content-type': 'application/json' }, body: { to: '554184302127', body: '🕵️ *Espiões Ofertas*\\n\\n' + a.texto }, json: true, ignoreHttpStatusErrors: true, timeout: 30000 });
+  return ok;
+};
 const hora = new Date(Date.now() - 3 * 3600e3).getUTCHours();
 const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
 const st = $getWorkflowStaticData('global');
@@ -89,7 +98,7 @@ for (const [k, fake] of nomes.entries()) {
     if (!suspeitos.length) { s.base[fake].push(jid); continue; }
     if (!membros) membros = (await mapaMembros()).m;
     const onde = suspeitos.map((n) => '+' + n + (membros.get(n) ? ' (está nos nossos: ' + membros.get(n).slice(0, 8).join(', ') + (membros.get(n).length > 8 ? '…' : '') + ')' : ' (não está em grupo nosso agora)')).join('\\n');
-    alertas.push('🚨 A *' + FAKES[fake] + '* (espiã) foi colocada num grupo que NÃO é nosso: *' + (g.subject || jid) + '* (' + (g.size || (g.participants || []).length) + ' pessoas).\\nQuem manda nesse grupo:\\n' + (onde || '(não consegui ver)') + '\\n\\nProvável ladrão de lead: remover dos nossos grupos.');
+    alertas.push({ chave: 'espiao-grupo:' + jid, nivel: 'urgente', texto: '🕵️ A *' + FAKES[fake] + '* (espiã) foi colocada num grupo que NÃO é nosso: *' + (g.subject || jid) + '* (' + (g.size || (g.participants || []).length) + ' pessoas).\\nQuem manda nesse grupo:\\n' + (onde || '(não consegui ver)') + '\\n\\nProvável ladrão de lead: remover dos nossos grupos.' });
   }
   // 2) convite de grupo no privado
   try {
@@ -109,7 +118,7 @@ for (const [k, fake] of nomes.entries()) {
         if (nosso(de)) continue;
         if (!membros) membros = (await mapaMembros()).m;
         const onde = membros.get(de);
-        alertas.push('🚨 A *' + FAKES[fake] + '* (espiã) recebeu CONVITE de grupo no privado de +' + de + (onde ? ' (está nos nossos: ' + onde.slice(0, 8).join(', ') + ')' : '') + ':\\n_' + String(m.body || '(convite)').slice(0, 160) + '_');
+        alertas.push({ chave: 'espiao-convite:' + de, nivel: 'resumo', texto: '🕵️ A *' + FAKES[fake] + '* (espiã) recebeu CONVITE de grupo no privado de +' + de + (onde ? ' (está nos nossos: ' + onde.slice(0, 8).join(', ') + ')' : '') + ':\\n_' + String(m.body || '(convite)').slice(0, 160) + '_' });
       }
     }
     s.ultimoDm[fake] = Math.floor(Date.now() / 1000);
@@ -142,9 +151,9 @@ for (const [n, gs] of m) {
   const antes = st.n2.avisados[n] || 0;
   if (gs.length < antes + 3 && antes) continue; // já avisado; só repete se entrou em mais 3+
   st.n2.avisados[n] = gs.length;
-  novos.push('+' + n + ' está em *' + gs.length + ' grupos* nossos: ' + gs.slice(0, 10).join(', ') + (gs.length > 10 ? '…' : ''));
+  novos.push({ chave: 'espiao-muitos:' + n, nivel: 'resumo', texto: '🕵️ +' + n + ' está em *' + gs.length + ' grupos* nossos: ' + gs.slice(0, 10).join(', ') + (gs.length > 10 ? '…' : '') + ' (confere antes de remover: pode ser mãe)' });
 }
-if (novos.length) await avisar('👀 Gente em muitos grupos ao mesmo tempo (padrão de quem rouba lista de membros):\\n\\n' + novos.join('\\n') + '\\n\\nConfere o perfil antes de remover: pode ser mãe que entrou em vários sem querer.');
+for (const x of novos) await avisar(x);
 return [{ json: { pessoas: m.size, em5mais: [...m.values()].filter((g) => g.length >= LIMITE).length, avisados: novos.length } }];
 `;
 
@@ -165,6 +174,7 @@ const lerGrupos = (nome, y) => ({
   name: nome, type: "n8n-nodes-base.httpRequest", typeVersion: 4.2, position: [240, y],
   credentials: { httpHeaderAuth: { id: "oQmJEeSBPZv4UlkE", name: "Supabase service_role (fraldas)" } },
 });
+if (!env.AVISOS_SECRET) throw new Error("AVISOS_SECRET faltando no cofre");
 const nodes = [
   { parameters: { rule: { interval: [{ field: "cronExpression", expression: "*/15 8-21 * * *" }] } }, name: "a cada 15 min", type: "n8n-nodes-base.scheduleTrigger", typeVersion: 1.2, position: [0, 0] },
   lerGrupos("GRUPOS (n1)", 0),

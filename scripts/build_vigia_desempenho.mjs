@@ -1,5 +1,5 @@
 // Monta/atualiza o workflow n8n "OFERTAS | Vigia Desempenho" — todo dia 8h40 BRT (depois dos robôs de venda
-// do ML 8h e da Shopee 8h15), chama POST /api/cron/desempenho do painel e manda WhatsApp pro Bruno (WHAPI 1658)
+// do ML 8h e da Shopee 8h15), chama POST /api/cron/desempenho do painel e manda pra Central de Avisos (resumo das 12h do Bruno)
 // SÓ quando vier alerta: loja postando abaixo de metade da cota, erro de envio, leitura de venda atrasada,
 // venda abaixo de metade do normal do dia da semana. Sem alerta = silêncio.
 // 01/Dez (Bruno: "como criar alertas de desempenho diários pra saber que não está sendo postado, ex. Shopee").
@@ -21,7 +21,7 @@ const api = async (method, p, body) => {
 const NAME = "OFERTAS | Vigia Desempenho";
 const SECRET = env.CRON_SECRET_OFERTAS_BETA;
 if (!SECRET) throw new Error("CRON_SECRET_OFERTAS_BETA faltando no cofre");
-if (!env.WHAPI_TOKEN) throw new Error("WHAPI_TOKEN faltando no cofre");
+if (!env.AVISOS_SECRET) throw new Error("AVISOS_SECRET faltando no cofre");
 
 const jsCode = `// GERADO por ofertas-beta/scripts/build_vigia_desempenho.mjs — editar lá e rodar o build.
 const h = this.helpers;
@@ -32,10 +32,12 @@ if (r.statusCode >= 300) linhas = ['O vigia não conseguiu ler o painel (' + r.s
 else linhas = (r.body && r.body.alertas) || [];
 let enviado = null;
 if (linhas.length) {
-  const body = '📉 *Vigia das Ofertas Maternas*\\n\\n' + linhas.map((l) => '• ' + l).join('\\n') + '\\n\\nDetalhe: abrir o Tio Patinhas.';
-  const w = await h.httpRequest({ url: 'https://gate.whapi.cloud/messages/text', method: 'POST',
-    headers: { Authorization: 'Bearer ' + ${JSON.stringify(env.WHAPI_TOKEN)}, 'content-type': 'application/json' },
-    body: { to: '554184302127', body }, json: true, returnFullResponse: true, ignoreHttpStatusErrors: true, timeout: 30000 });
+  // 10/12: vai pra Central de Avisos (celnuvem/avisos), no resumo das 12h. Chave com o dia: um aviso por dia.
+  const dia = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+  const texto = '📉 Vigia das Ofertas Maternas:\\n' + linhas.map((l) => '• ' + l).join('\\n') + '\\nDetalhe: chamar a Garimpeira.';
+  const w = await h.httpRequest({ url: 'https://avisos.brunotropolis.com.br/avisar', method: 'POST',
+    headers: { 'x-avisos-secret': ${JSON.stringify(env.AVISOS_SECRET)}, 'content-type': 'application/json' },
+    body: { origem: 'Ofertas', chave: 'desempenho:' + dia, nivel: 'resumo', texto }, json: true, returnFullResponse: true, ignoreHttpStatusErrors: true, timeout: 30000 });
   enviado = w.statusCode;
 }
 return [{ json: { alertas: linhas, enviado, resumo: r.body } }];
