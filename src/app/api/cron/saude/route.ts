@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { saudePerfil } from "@/lib/saude";
+import { checarLogins } from "@/lib/logins";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,5 +25,6 @@ export async function POST(request: Request) {
     const s = await saudePerfil(db, p.id);
     if (s) out.push({ perfil: p.nome, ...s });
   }
-  return NextResponse.json({ perfis: out });
+  const logins = await checarLogins(db).catch(() => []);
+  return NextResponse.json({ perfis: out, logins });
 }

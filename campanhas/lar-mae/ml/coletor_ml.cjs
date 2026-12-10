@@ -49,6 +49,17 @@ async function lerOfertas(page, cat) {
   });
 }
 
+// recado do robô pro painel: monitor_resumo id 91 (o alerta do WhatsApp lê daqui)
+async function avisaPainel(s) {
+  const estado = !s.produtos ? 'bloqueado' : s.links ? 'ok' : 'deslogado';
+  try {
+    const k = E.SUPABASE_SERVICE_ROLE_OFERTAS_BETA;
+    const r = await fetch('https://qkherjtsvakmpkxebuwy.supabase.co/rest/v1/monitor_resumo', { method: 'POST', headers: { apikey: k, authorization: 'Bearer ' + k, 'content-type': 'application/json', prefer: 'resolution=merge-duplicates' },
+      body: JSON.stringify({ id: 91, atualizado_em: new Date().toISOString(), dados: { robo: 'ml', estado, ...s } }) });
+    console.log('sinal', estado, r.status);
+  } catch (e) { console.log('sinal falhou', e.message); }
+}
+
 async function gerarLinks(page, urls) {
   await page.goto('https://www.mercadolivre.com.br/afiliados/linkbuilder', { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
   await sleep(3000);
@@ -69,6 +80,7 @@ async function gerarLinks(page, urls) {
 
 (async () => {
   const { page, fechar } = await abrirChrome(false);
+  const sinal = { produtos: 0, links: 0 }; // 10/12: vira aviso no WhatsApp (src/lib/logins.ts)
   try {
     for (const perfil of perfis) {
       const prods = [];
@@ -91,6 +103,7 @@ async function gerarLinks(page, urls) {
       const unicos = [...new Map(prods.map(p => [p.mlb, p])).values()];
       if (!unicos.length) { console.log(perfil, 'nada (captcha?)'); continue; }
       const links = await gerarLinks(page, unicos.map(p => p.url));
+      sinal.produtos += unicos.length; sinal.links += Object.keys(links).length;
       const tot = { novo: 0, dup: 0, sem_link: 0, outro: 0 };
       for (const p of unicos) {
         const af = links[p.url]; if (!af) { tot.sem_link++; continue; }
@@ -103,5 +116,6 @@ async function gerarLinks(page, urls) {
       }
       console.log(new Date().toISOString(), perfil, unicos.length, 'produtos', JSON.stringify(tot));
     }
+    if (perfis.length > 1) await avisaPainel(sinal);
   } finally { await fechar(); }
 })().catch(e => { console.error('ERRO', e.message); process.exit(1); });

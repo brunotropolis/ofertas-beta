@@ -92,6 +92,33 @@ if (r.statusCode >= 300) {
   }
 }
 
+// 10/12 (Bruno: "alerta de quem deslogou"): login caído vai em mensagem própria e REPETE a cada 3h (8h às 21h) até voltar.
+// Só avisa em 2 checagens seguidas ruins.
+st.login = st.login || {};
+const hB = new Date(Date.now() - 3 * 3600000).getUTCHours();
+const caidos = [], voltaram = [];
+for (const l of (r.statusCode < 300 && r.body.logins) || []) {
+  const a = st.login[l.id] || { ruim: 0, aviso: 0 };
+  if (l.caiu) {
+    a.ruim++;
+    if (a.ruim >= 2 && hB >= 8 && hB < 21 && Date.now() - a.aviso > 3 * 3600000) { caidos.push(l); a.aviso = Date.now(); a.desde = a.desde || Date.now(); }
+  } else {
+    if (a.aviso) voltaram.push(l);
+    a.ruim = 0; a.aviso = 0; a.desde = 0;
+  }
+  st.login[l.id] = a;
+}
+let loginEnviado = null;
+if (caidos.length || voltaram.length) {
+  const txt = caidos.map((l) => { const d = Math.round((Date.now() - st.login[l.id].desde) / 3600000); return '🔑🔴 *' + l.nome + ' parou*\\n' + l.motivo + (d ? '\\nParado há ' + d + 'h' : '') + '\\n*O que fazer:* ' + l.fazer; })
+    .concat(voltaram.map((l) => '🟢 ' + l.nome + ' voltou')).join('\\n\\n') + (caidos.length ? '\\n\\nRepito a cada 3 horas até voltar.' : '');
+  const w = await h.httpRequest({ url: 'https://gate.whapi.cloud/messages/text', method: 'POST',
+    headers: { Authorization: 'Bearer ' + ${JSON.stringify(env.WHAPI_TOKEN)}, 'content-type': 'application/json' },
+    body: { to: '554184302127', body: txt }, json: true, returnFullResponse: true, ignoreHttpStatusErrors: true, timeout: 30000 });
+  loginEnviado = w.statusCode;
+  if (w.statusCode >= 300) for (const l of caidos) st.login[l.id].aviso = 0; // não saiu: tenta de novo na próxima
+}
+
 let enviado = null;
 if (linhas.length) {
   const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
@@ -101,7 +128,7 @@ if (linhas.length) {
     body: { to: '554184302127', body }, json: true, returnFullResponse: true, ignoreHttpStatusErrors: true, timeout: 30000 });
   enviado = w.statusCode;
 }
-return [{ json: { alertas: linhas, enviado, estado: st.estado } }];
+return [{ json: { alertas: linhas, enviado, logins: (r.body && r.body.logins) || null, loginEnviado, estado: st.estado } }];
 `;
 
 const nodes = [

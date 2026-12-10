@@ -147,6 +147,31 @@ async function mlComEtiqueta(link: string, campanha: string): Promise<string | n
   return null;
 }
 export const __mlComEtiqueta = mlComEtiqueta; // teste local
+/** 10/Dez: alguma sessão do ML guardada ainda gera link na conta certa? true/false; null = não deu pra testar (rede/ML fora) */
+export async function testarSessoesMl(): Promise<boolean | null> {
+  sessoesMl = { cookies: [], em: 0 }; // lê a sessão mais nova do banco
+  const cookies = await cookiesMl();
+  if (!cookies.length) return null;
+  let respondeu = false;
+  for (const cookie of cookies) {
+    const csrf = cookie.match(/(?:^|;\s*)_csrf=([^;]+)/)?.[1];
+    if (!csrf) continue;
+    try {
+      const r = await fetch("https://www.mercadolivre.com.br/affiliate-program/api/v2/affiliates/createLink", {
+        method: "POST",
+        headers: { accept: "application/json", "content-type": "application/json", origin: "https://www.mercadolivre.com.br", referer: "https://www.mercadolivre.com.br/afiliados/linkbuilder", "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0 Safari/537.36", "x-csrf-token": decodeURIComponent(csrf), cookie },
+        body: JSON.stringify({ urls: ["https://www.mercadolivre.com.br/sabonete-liquido-glicerina-da-cabeca-aos-pes-johnsons-baby-400ml/p/MLB17876092"], tag: "asofertasmaternas" }),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (r.status === 401 || r.status === 403) { respondeu = true; continue; }
+      if (!r.ok) continue;
+      respondeu = true;
+      const u0 = (await r.json())?.urls?.[0];
+      if (u0?.short_url && u0.tag === "asofertasmaternas") return true;
+    } catch { /* tenta a próxima */ }
+  }
+  return respondeu ? false : null;
+}
 const ML_VITRINE_CURTO = "https://meli.la/2Axm7cw"; // vitrine social/manualdorecemnascido (link da equipe, conta Manual RN)
 
 async function shopeeLinkCurto(origem: string, campanha: string): Promise<string | null> {
