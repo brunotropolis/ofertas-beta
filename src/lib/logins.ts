@@ -22,6 +22,7 @@ export async function checarLogins(db: SupabaseClient<any>): Promise<Login[]> {
       const estado = (data.dados as { estado?: string } | null)?.estado, velho = minutos(data.atualizado_em) > 90;
       out.push({ id: "robo-ml", nome: "Mercado Livre (robô do PC)", caiu: velho || estado !== "ok",
         motivo: velho ? `o robô não dá sinal há ${Math.round(minutos(data.atualizado_em))} min (PC desligado, sem internet ou travado)`
+          : estado === "reserva" ? "o login do robô caiu; os posts seguem saindo pelo login reserva"
           : estado === "deslogado" ? "o login caiu: ele acha produto, mas não gera o nosso link" : "o Mercado Livre bloqueou a leitura (pedindo verificação)",
         fazer: velho ? "ligar o PC" : "chamar a Garimpeira e dizer: abre o login do Mercado Livre" });
     }

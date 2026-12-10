@@ -147,6 +147,32 @@ async function mlComEtiqueta(link: string, campanha: string): Promise<string | n
   return null;
 }
 export const __mlComEtiqueta = mlComEtiqueta; // teste local
+/** 10/Dez: gera nosso meli.la em lote (url do produto > link). Só vale link que voltou com a etiqueta pedida (conta certa). */
+export async function gerarLinksMl(urls: string[], tag = "asofertasmaternas"): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const cookies = await cookiesMl();
+  for (let i = 0; i < urls.length; i += 20) {
+    const lote = urls.slice(i, i + 20);
+    for (const cookie of cookies) {
+      const csrf = cookie.match(/(?:^|;\s*)_csrf=([^;]+)/)?.[1];
+      if (!csrf) continue;
+      try {
+        const r = await fetch("https://www.mercadolivre.com.br/affiliate-program/api/v2/affiliates/createLink", {
+          method: "POST",
+          headers: { accept: "application/json", "content-type": "application/json", origin: "https://www.mercadolivre.com.br", referer: "https://www.mercadolivre.com.br/afiliados/linkbuilder", "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0 Safari/537.36", "x-csrf-token": decodeURIComponent(csrf), cookie },
+          body: JSON.stringify({ urls: lote, tag }),
+          signal: AbortSignal.timeout(20000),
+        });
+        if (!r.ok) continue;
+        let n = 0;
+        for (const u of ((await r.json())?.urls ?? []) as { origin_url?: string; short_url?: string; tag?: string }[])
+          if (u.short_url && u.origin_url && u.tag === tag) { out.set(u.origin_url, u.short_url); n++; }
+        if (n) break;
+      } catch { /* tenta a próxima sessão */ }
+    }
+  }
+  return out;
+}
 /** 10/Dez: alguma sessão do ML guardada ainda gera link na conta certa? true/false; null = não deu pra testar (rede/ML fora) */
 export async function testarSessoesMl(): Promise<boolean | null> {
   sessoesMl = { cookies: [], em: 0 }; // lê a sessão mais nova do banco

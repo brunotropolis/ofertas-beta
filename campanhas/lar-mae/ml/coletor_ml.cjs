@@ -51,13 +51,32 @@ async function lerOfertas(page, cat) {
 
 // recado do robô pro painel: monitor_resumo id 91 (o alerta do WhatsApp lê daqui)
 async function avisaPainel(s) {
-  const estado = !s.produtos ? 'bloqueado' : s.links ? 'ok' : 'deslogado';
+  if (process.env.TESTE_RESERVA) return;
+  const estado = !s.produtos ? 'bloqueado' : s.reserva ? 'reserva' : s.links ? 'ok' : 'deslogado';
   try {
     const k = E.SUPABASE_SERVICE_ROLE_OFERTAS_BETA;
     const r = await fetch('https://qkherjtsvakmpkxebuwy.supabase.co/rest/v1/monitor_resumo', { method: 'POST', headers: { apikey: k, authorization: 'Bearer ' + k, 'content-type': 'application/json', prefer: 'resolution=merge-duplicates' },
       body: JSON.stringify({ id: 91, atualizado_em: new Date().toISOString(), dados: { robo: 'ml', estado, ...s } }) });
     console.log('sinal', estado, r.status);
   } catch (e) { console.log('sinal falhou', e.message); }
+}
+
+// 10/12 (Bruno: "manda ver no 1"): o login deste Chrome caiu > usa a sessão da conta do Manual que o painel guarda
+// (extensão Buscador Geek). Só aceita link com a nossa etiqueta, senão a venda cairia na conta errada.
+async function linksReserva(urls) {
+  const out = {};
+  try {
+    const s = await (await fetch('https://app.buscadorgeek.com.br/api/extensao/sessao?perfil=ofertas-maternas&loja=ml', { headers: { 'x-extensao-secret': E.EXTENSAO_SECRET } })).json();
+    const csrf = (String(s.cookie || '').match(/(?:^|;\s*)_csrf=([^;]+)/) || [])[1];
+    if (!csrf) { console.log('reserva: painel sem sessao'); return out; }
+    for (let i = 0; i < urls.length; i += 20) {
+      const r = await fetch('https://www.mercadolivre.com.br/affiliate-program/api/v2/affiliates/createLink', { method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/json', origin: 'https://www.mercadolivre.com.br', referer: 'https://www.mercadolivre.com.br/afiliados/linkbuilder', 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36', 'x-csrf-token': decodeURIComponent(csrf), cookie: s.cookie }, body: JSON.stringify({ urls: urls.slice(i, i + 20), tag: E.ML_TAG_MATERNA }) });
+      if (!r.ok) { console.log('reserva', r.status); break; }
+      for (const u of (await r.json()).urls || []) if (u.short_url && u.origin_url && u.tag === E.ML_TAG_MATERNA) out[u.origin_url] = u.short_url;
+    }
+  } catch (e) { console.log('reserva falhou', e.message); }
+  console.log('reserva gerou', Object.keys(out).length, 'de', urls.length);
+  return out;
 }
 
 async function gerarLinks(page, urls) {
@@ -102,7 +121,8 @@ async function gerarLinks(page, urls) {
       }
       const unicos = [...new Map(prods.map(p => [p.mlb, p])).values()];
       if (!unicos.length) { console.log(perfil, 'nada (captcha?)'); continue; }
-      const links = await gerarLinks(page, unicos.map(p => p.url));
+      let links = process.env.TESTE_RESERVA ? {} : await gerarLinks(page, unicos.map(p => p.url));
+      if (!Object.keys(links).length) { links = await linksReserva(unicos.map(p => p.url)); if (Object.keys(links).length) sinal.reserva = (sinal.reserva || 0) + Object.keys(links).length; }
       sinal.produtos += unicos.length; sinal.links += Object.keys(links).length;
       const tot = { novo: 0, dup: 0, sem_link: 0, outro: 0 };
       for (const p of unicos) {
