@@ -272,7 +272,7 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
   const metaShopee1111 = ehDia1111() && c.perfil_id === PERFIL_MATERNAS ? 0.33 : 0;
   // 27/11 (Bruno: "aumentamos um pouco a proporção de magalu, natura e shopee", "pode ligar 170"): na geral das Maternas
   // no plantão: Amazon 30%, ML 30%, Shopee 20%, Magalu 12%, Natura 8% (dia normal: ML 45%, Amazon 33%, Magalu 10%)
-  const mixBlack = !ehDia1111() && ehDiaFritar() && c.perfil_id === PERFIL_MATERNAS && (c.categoria ?? "geral") === "geral";
+  const mixBlack = !ehDia1111() && ehDiaFritar() && !!plantaoHoje()?.mixBlack && c.perfil_id === PERFIL_MATERNAS && (c.categoria ?? "geral") === "geral";
   // 01/Dez (Tio Patinhas, Bruno: "manda ver"): Shopee tinha só teto (10%), sem piso. As cotas de 26/11 ocuparam a fila
   // e a Shopee caiu pra 0 a 1 post por dia na geral (era 12 a 15); venda foi de ~20 pra 3 itens/dia. Piso de 8% na geral.
   const pisoShopee = c.perfil_id === PERFIL_MATERNAS && (c.categoria ?? "geral") === "geral" ? META_SHOPEE : 0;

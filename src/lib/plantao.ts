@@ -8,11 +8,16 @@
 const PERFIL_GEEK = "f3887ae2-7b2c-462b-8984-e1e6618a0ba6";
 // fritar = mecânica do 11.11 (26/11, Bruno: "tem que ser uma mecânica tipo do 11.11", "pode ligar"): ritmo fixo na
 // geral, 25 exclusivas, geek que serve pra mãe na geral, fila com folga; tetos = teto do dia por nome de campanha.
-type Plantao = { ini?: number; fim: number; mult: number; pausa?: [number, number]; fritar?: boolean; tetos?: Record<string, number> };
+type Plantao = { ini?: number; fim: number; mult: number; pausa?: [number, number]; fritar?: boolean; mixBlack?: boolean; tetos?: Record<string, number> };
 const DIAS: Record<string, Plantao> = {
   "2026-11-26": { fim: 24, mult: 1.16 },
-  "2026-11-27": { ini: 0, fim: 24, mult: 1.46, pausa: [2, 6], fritar: true,
+  "2026-11-27": { ini: 0, fim: 24, mult: 1.46, pausa: [2, 6], fritar: true, mixBlack: true,
     tetos: { "OFERTAS MATERNAS": 170, "OFERTAS CUPONS": 120, "OFERTAS LAR": 80, "OFERTAS MÃE": 80 } },
+  // 11/12 (Bruno: "liga plantão beibe"): 12.12 cai num sábado; sem plantão a geral ficaria em 30 (regra de fim de semana).
+  // A equipe manual postava ~83 nas datas duplas; 11.11 com plantão = 118 posts e 6,3x a comissão. Das 6h à meia-noite,
+  // mix de loja do dia normal (o da Black fica só no 27/11). No dia 13 volta sozinho.
+  "2026-12-12": { ini: 6, fim: 24, mult: 1.3, fritar: true,
+    tetos: { "OFERTAS MATERNAS": 120, "OFERTAS CUPONS": 100, "OFERTAS LAR": 36, "OFERTAS MÃE": 36 } },
 };
 
 /** madrugada sem post no dia de plantão (entre a virada e as 6h) */
