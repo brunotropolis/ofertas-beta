@@ -246,6 +246,11 @@
       "o_que": "Artes do 12.12 (esquenta, cupom da meia-noite, radar de fraldas, e hoje) na geral, de 10 a 12/12. Data dupla distorce a semana."
     },
     {
+      "data": "2026-12-12",
+      "tipo": "regra",
+      "o_que": "Plantao 12.12 (sabado): 6h a meia-noite, geral ate 120, Cupons 100, Lar/Mae 36. So no dia; distorce a semana."
+    },
+    {
       "data": "2026-12-14",
       "tipo": "fonte",
       "o_que": "Exclusivas Amazon da planilha 13-20/12 entram no ar: Maternas 15, Lar 20, Mae 13."
