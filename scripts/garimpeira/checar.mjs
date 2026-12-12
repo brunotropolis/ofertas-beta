@@ -7,6 +7,11 @@ const ini0 = Date.parse(dia + "T03:00:00Z"), fds = [0, 6].includes(loc(agora).ge
 const GERAL = "c3fa658f-fb1d-4a65-a978-3576506e62a0", MAT = "8e8332fa-ebd8-41d5-948f-21bb6cd27a97";
 const PERFIS = [MAT, "9b2a012e-4d44-41b3-8f1c-896c55c57d18", "aa6b7dcb-11c6-4e8f-bcab-5965ec51462d"];
 const COTA = { ml: .45, amazon: .33, shopee: .15 };
+// Dia de plantão (src/lib/plantao.ts): janela e teto do plantão valem no lugar dos normais (12/12: alarme falso de teto 30 e de "fora do horário").
+const PL = (() => { const m = fs.readFileSync(new URL("../../src/lib/plantao.ts", import.meta.url), "utf8").match(new RegExp('"' + dia + '":\\s*\\{([^}]*(?:\\{[^}]*\\}[^}]*)?)\\}')); if (!m) return null;
+  const n = k => +(m[1].match(new RegExp(k + ":\\s*([\\d.]+)")) || [])[1], tetos = {}; for (const [, k, v] of (m[1].match(/tetos:\s*\{([^}]*)/)?.[1] || "").matchAll(/"([^"]+)":\s*(\d+)/g)) tetos[k] = +v;
+  return { ini: n("ini"), fim: n("fim"), mult: n("mult") || 1, tetos }; })();
+if (PL) console.log(`plantão hoje: ${PL.ini}h às ${PL.fim}h`);
 const A = []; const media = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
 console.log(`CHECK ${dia} ${loc(agora).toISOString().slice(11, 16)}`);
 
@@ -14,8 +19,8 @@ const camps = await todos(`campaigns?select=id,name,auto_daily_cap,auto_window_s
 const posts = await todos(`publication_queue?select=id,campaign_ids,published_at,scheduled_at,created_by,offer:offers(platform,title)&status=eq.published&published_at=gte.${iso(ini0 - 864e5)}&order=id`);
 for (const c of camps) {
   const meus = posts.filter(p => p.campaign_ids?.includes(c.id)), t = p => Date.parse(p.published_at);
-  const hoje = meus.filter(p => t(p) >= ini0).sort((a, b) => t(a) - t(b)), a = c.auto_window_start ?? 8, f = c.auto_window_end ?? 21;
-  const teto = c.id === GERAL && fds ? 30 : c.auto_daily_cap, esper = Math.round(teto * Math.min(1, Math.max(0, (h - a) / (f - a))));
+  const hoje = meus.filter(p => t(p) >= ini0).sort((a, b) => t(a) - t(b)), a = PL?.ini ?? c.auto_window_start ?? 8, f = PL?.fim ?? c.auto_window_end ?? 21;
+  const teto = PL ? (PL.tetos[c.name] ?? Math.round(c.auto_daily_cap * PL.mult)) : c.id === GERAL && fds ? 30 : c.auto_daily_cap, esper = Math.round(teto * Math.min(1, Math.max(0, (h - a) / (f - a))));
   const dentro = h > a && h < f, parado = dentro ? (agora - Math.max(hoje.length ? t(hoje.at(-1)) : 0, ini0 + a * 36e5)) / 6e4 : 0;
   const tarde = meus.filter(p => { const x = loc(t(p)).getUTCHours() + loc(t(p)).getUTCMinutes() / 60; return x >= f + .35 || x < a - .5; });
   console.log(`- ${c.name}: ${hoje.length} hoje (esperado ~${esper}, teto ${teto}), último há ${dentro ? Math.round(parado) + " min" : "-"}, fora do horário (24h+): ${tarde.length}`);
