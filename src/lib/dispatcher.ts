@@ -658,7 +658,12 @@ export async function publishQueueItemForCampaign(
     // 05/Dez (Tio Patinhas, Bruno: "ajusta os dois"): Amazon fora do lnks, sai sempre com o link direto. De 01 a 03/12 a
     // metade lnks deu 233 cliques e 0 venda na Amazon (direta: 37 vendas); conversão da conta caiu de 18% pra 4-7%.
     // Desfazer = tirar o "&& lojaDoLink(...) !== amazon".
-    const usaLnks = campaign.categoria !== "canal" && lojaDoLink(linkBase, o.platform) !== "amazon" && (lnksTodos ? nWa >= 1 : nWa >= 2 && o.kind !== "cupom");
+    // 14/Dez (Bruno: "retomar os links das plataformas, a url encurtada, e aposentar nossos links personalizados"):
+    // lnks DESLIGADO em todas as campanhas. 30/11-13/12 a metade lnks converteu metade da direta no ML (7% x 12%,
+    // R$ 191 x R$ 468 na semana 07-13/12). Post sai com o link curto da loja (meli.la, s.shopee, amzn.to).
+    // Desfazer = LNKS_LIGADO = true.
+    const LNKS_LIGADO = false;
+    const usaLnks = LNKS_LIGADO && campaign.categoria !== "canal" && lojaDoLink(linkBase, o.platform) !== "amazon" && (lnksTodos ? nWa >= 1 : nWa >= 2 && o.kind !== "cupom");
     if (usaLnks) {
       try {
         // ML da metade lnks sai com a etiqueta própria (mrnoflnks) pra separar a venda das duas metades
