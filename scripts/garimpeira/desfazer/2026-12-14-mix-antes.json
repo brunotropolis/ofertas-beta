@@ -1,0 +1,291 @@
+[
+  {
+    "id": "c3fa658f-fb1d-4a65-a978-3576506e62a0",
+    "name": "OFERTAS MATERNAS",
+    "regras": {
+      "marcas": [
+        "burigotto",
+        "galzerano",
+        "cosco",
+        "kiddo",
+        "maxi baby",
+        "voyage",
+        "safety 1st",
+        "chicco",
+        "fisher price",
+        "clingo",
+        "motorola",
+        "philips",
+        "avent",
+        "infanti",
+        "tutti baby",
+        "multikids baby",
+        "mastela",
+        "dican",
+        "kuka",
+        "lillo",
+        "nuk",
+        "mam",
+        "tommee",
+        "dr brown",
+        "medela",
+        "lansinoh",
+        "carter",
+        "pimpolho",
+        "hering",
+        "buba",
+        "munchkin",
+        "skip hop",
+        "joie",
+        "graco",
+        "maxi cosi",
+        "abc design",
+        "litet",
+        "baby trend",
+        "kikkaboo",
+        "tip top",
+        "elian",
+        "comtac",
+        "bright starts",
+        "baby einstein",
+        "intelbras",
+        "girotondo",
+        "papi",
+        "ninho",
+        "nestle",
+        "aptamil",
+        "mustela",
+        "weleda",
+        "granado",
+        "johnson",
+        "pampers",
+        "huggies",
+        "bepantol",
+        "natura"
+      ],
+      "categorias": [
+        {
+          "meta": 8,
+          "nome": "Enxoval e equipamento de marca boa",
+          "teto": null,
+          "variar": true,
+          "palavras": [
+            "cadeira de alimenta",
+            "cadeira de refei",
+            "cadeira para alimenta",
+            "cadeira para refei",
+            "cadeira alimenta",
+            "cadeira refei",
+            "cadeirao",
+            "carrinho de beb",
+            "carrinho de passeio",
+            "carrinho passeio",
+            "travel system",
+            "berco",
+            "moises",
+            "cercad",
+            "chiqueir",
+            "baba eletr",
+            "monitor de beb",
+            "banheira",
+            "bomba de",
+            "bomba tira",
+            "tira leite",
+            "extrator de leite",
+            "esteriliz",
+            "aquecedor de mamadeira",
+            "cadeira de descanso",
+            "cadeira de balan",
+            "balanco eletrico",
+            "balanco autom",
+            "bebe conforto",
+            "cadeirinha",
+            "cadeira de carro",
+            "cadeira de auto",
+            "cadeira para carro",
+            "cadeira para auto",
+            "tapete de atividade",
+            "andador",
+            "canguru",
+            "sling",
+            "mochila maternidade",
+            "bolsa maternidade",
+            "trocador",
+            "comoda"
+          ],
+          "preco_max": 500,
+          "preco_min": 30,
+          "marca_primeiro": true
+        },
+        {
+          "loja": "natura.com",
+          "meta": 6,
+          "nome": "Natura (loja da Day)",
+          "teto": null,
+          "palavras": []
+        },
+        {
+          "meta": 2,
+          "nome": "Leite, fórmula e papinha",
+          "teto": null,
+          "palavras": [
+            "leite em po",
+            "formula infantil",
+            "nan",
+            "aptamil",
+            "milnutri",
+            "ninho",
+            "nestonutri",
+            "papinha",
+            "mucilon",
+            "cereal infantil",
+            "composto lacteo"
+          ]
+        },
+        {
+          "meta": 0,
+          "nome": "Lenço e algodão",
+          "teto": 8,
+          "palavras": [
+            "lencos umedecid",
+            "toalhas umedecid",
+            "algodao quadrado",
+            "algodao em disco",
+            "quadrados de algodao"
+          ]
+        },
+        {
+          "meta": 0,
+          "nome": "Aparelho de saúde (termômetro, aspirador nasal)",
+          "teto": 3,
+          "palavras": [
+            "aspirador nasal",
+            "sugador",
+            "termometro",
+            "nebuliz",
+            "inalador",
+            "umidificador",
+            "seringa",
+            "lavagem nasal",
+            "soro fisiol"
+          ]
+        }
+      ],
+      "teto_shopee": 18,
+      "so_categorias": false,
+      "sem_marca_abaixo_de": null,
+      "shopee_generico_abaixo_de": 20
+    }
+  },
+  {
+    "id": "e57e215a-ea44-4afb-a72d-573d9d7fc027",
+    "name": "OFERTAS FRALDAS",
+    "regras": {
+      "lojas": [
+        "amazon",
+        "ml"
+      ],
+      "nunca": [],
+      "marcas": [
+        "pampers",
+        "huggies"
+      ],
+      "so_marcas": true,
+      "categorias": [
+        {
+          "meta": 27,
+          "nome": "G",
+          "teto": null,
+          "palavras": [
+            "g"
+          ]
+        },
+        {
+          "meta": 22,
+          "nome": "XG",
+          "teto": null,
+          "palavras": [
+            "xg"
+          ]
+        },
+        {
+          "meta": 20,
+          "nome": "M",
+          "teto": null,
+          "palavras": [
+            "m"
+          ]
+        },
+        {
+          "meta": 13,
+          "nome": "P",
+          "teto": null,
+          "palavras": [
+            "p"
+          ]
+        },
+        {
+          "meta": 10,
+          "nome": "XXG",
+          "teto": null,
+          "palavras": [
+            "xxg"
+          ]
+        },
+        {
+          "meta": 5,
+          "nome": "RN",
+          "teto": null,
+          "palavras": [
+            "rn"
+          ]
+        },
+        {
+          "meta": 3,
+          "nome": "XXXG",
+          "teto": null,
+          "palavras": [
+            "xxxg"
+          ]
+        }
+      ],
+      "so_promocao": false,
+      "teto_shopee": null,
+      "so_categorias": false,
+      "sem_marca_abaixo_de": null,
+      "shopee_generico_abaixo_de": null
+    }
+  },
+  {
+    "keywords_maternas": [
+      "fralda descartável bebê",
+      "lenço umedecido bebê",
+      "pomada para assadura bebê",
+      "sabonete bebê",
+      "shampoo infantil bebê",
+      "kit higiene bebê",
+      "protetor solar bebê",
+      "aspirador nasal bebê",
+      "termômetro infantil bebê",
+      "bomba tira leite",
+      "almofada de amamentação",
+      "babador bebê",
+      "copo de transição bebê",
+      "bebê conforto",
+      "cadeira para auto bebê",
+      "carrinho de bebê",
+      "monitor de bebê",
+      "espelho retrovisor bebê carro",
+      "berço bebê",
+      "grade de proteção cama bebê",
+      "saco de dormir bebê",
+      "chiqueirinho bebê",
+      "banheira bebê",
+      "mordedor bebê",
+      "tapete de atividades bebê",
+      "brinquedo para bebê",
+      "enxoval de bebê",
+      "body bebê recém nascido"
+    ]
+  }
+]
