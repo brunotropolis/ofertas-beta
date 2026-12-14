@@ -20,7 +20,7 @@ import {
   History,
   Menu,
   X,
-  Puzzle, Thermometer, Ban, Users } from "lucide-react";
+  Puzzle, Thermometer, Ban } from "lucide-react";
 
 type NavItem = { href: string; label: string; icon: React.ElementType };
 type NavSection = { title: string; items: NavItem[] };
@@ -54,7 +54,8 @@ const NAV_SECTIONS: NavSection[] = [
     title: "Métricas",
     items: [
       { href: "/vendas", label: "Vendas", icon: Wallet },
-      { href: "/grupos", label: "Grupos", icon: Users },
+      // 14/12 (Bruno: "pode ocultar a aba dos grupos"): lnks aposentado, sem clique por grupo. Página /grupos segue existindo.
+      // { href: "/grupos", label: "Grupos", icon: Users },
       { href: "/precos", label: "Caro ou barato", icon: Thermometer },
       { href: "/historico", label: "Histórico", icon: History },
     ],
