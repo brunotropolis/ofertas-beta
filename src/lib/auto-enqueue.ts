@@ -395,6 +395,14 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
       }
     }
     if (o.platform === "magalu" && !magaluFresca.has(skuMagalu(o) ?? "")) return false;
+    // 15/Dez (Garimpeira, Bruno: "ajusta no que vamos ganhar mais, corta ou coloca teto no que não converte"):
+    // na geral das Maternas, Magalu sai (64 posts em dezembro, R$ 3 de comissão; desde set R$ 318 no total) e
+    // Amazon acima de R$ 200 só fralda (desde set nenhuma unidade vendida acima de R$ 200 na Amazon; cadeirinha,
+    // carrinho, câmera e air fryer da Amazon só ocupavam vaga). Bebê caro segue no ML, onde R$ 200+ é ~40% da comissão.
+    if (maternas && (c.categoria ?? "geral") === "geral" && o.kind !== "cupom") {
+      if (o.platform === "magalu") return false;
+      if (o.platform === "amazon" && (o.price_current ?? 0) > 200 && !isFralda(tt)) return false;
+    }
     return true;
   };
   // 25/Nov: Magalu só entra com leitura do Chrome fresca (o dispatcher recusa leitura de mais de 12h e o post se
