@@ -2,6 +2,7 @@
 
 Uma linha por lição, mais nova em cima: `AAAA-MM-DD · lição (de onde veio)`. Ela relê antes de montar a pauta.
 
+- 2026-12-16 · Comparar com o ano passado: a comissão de 2025 dia a dia por loja está na tabela ofertas_historico_comissao (planilha da equipe, importada 12/11). Nunca dizer que não há dado de 2025 sem olhar lá (Bruno 16/12).
 - 2026-12-15 · O selecao.mjs quase não traz ML de R$ 100 a R$ 500: buscar direto no estoque (offers ML, draft, criadas nas últimas 12h, porque o envio confere o ML pela idade da oferta) e completar a cota de ML caro por lá (rodada da tarde 15/12).
 - 2026-12-15 · Calcinha pós-parto em kit vendeu nas duas vezes que postei (09/12 e 14/12) e o algodão quadrado Cremer também vendeu: o básico barato da mãe e do recém-nascido paga, vale repetir a cada 3 dias (relatório 15/12).
 - 2026-12-14 · Preço do ML guardado há mais de 12h é barrado no envio (fralda Huggies RN da manhã não saiu): item de ML na pauta tem que ter preço conferido no dia. Kit da Shopee com variação de R$ 19 a R$ 53 também caiu de novo, e "masculino" está na lista de bloqueio (check 14/12).
