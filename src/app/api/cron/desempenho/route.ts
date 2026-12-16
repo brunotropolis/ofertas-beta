@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { CORTE_LIGADO, corteSemVenda } from "@/lib/corte-sem-venda";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,7 +15,7 @@ export const dynamic = "force-dynamic";
  */
 const GERAL_MATERNAS = "c3fa658f-fb1d-4a65-a978-3576506e62a0";
 // cota da geral em dia normal (auto-enqueue.ts: META_ML, META_AMAZON, META_MAGALU, META_SHOPEE)
-const COTA: Record<string, number> = { ml: 0.45, amazon: 0.33, magalu: 0.02, shopee: 0.15 }; // 08/Dez: Magalu 10% > 2%; Shopee 15% desde 05/12
+const COTA: Record<string, number> = { ml: 0.45, amazon: 0.33, magalu: 0.06, shopee: 0.15 }; // 08/Dez: Magalu 10% > 2%; Shopee 15% desde 05/12; 16/12: Magalu volta a 6% (link do app)
 const NOME: Record<string, string> = { ml: "Mercado Livre", amazon: "Amazon", magalu: "Magalu", shopee: "Shopee" };
 
 const brtDia = (ms: number) => new Date(ms - 3 * 3600_000).toISOString().slice(0, 10);
@@ -46,6 +47,8 @@ export async function POST(request: Request) {
 
   const hoje = brtDia(Date.now()), ontem = somaDias(hoje, -1), anteontem = somaDias(hoje, -2);
   const alertas: string[] = [];
+  // 16/12 (Bruno): leitura atrasada e link barrado vão como URGENTE (saem na hora), o resto no resumo das 12h
+  const urgentes: string[] = [];
 
   // (1) e (2) posts de ontem na geral, por loja
   type Fila = { status: string; offer: { platform: string | null } | null };
@@ -62,6 +65,10 @@ export async function POST(request: Request) {
     const n = porLoja[loja] || 0, esperado = Math.round(total * COTA[loja]);
     if (n < esperado * 0.5) alertas.push(`${NOME[loja]}: ${n} posts ontem na geral, a cota era perto de ${esperado} (de ${total}).`);
   }
+  // 16/12: posts barrados por link errado (conferir-link.ts) ontem
+  const { data: errLink } = await db.from("publication_queue").select("id").eq("status", "error").like("error_message", "link não confere%").gte("created_at", inicioBrt(ontem)).lt("created_at", inicioBrt(hoje));
+  const nLink = (errLink ?? []).length;
+  if (nLink >= 3) urgentes.push(`${nLink} posts barrados ontem por link errado (sem a nossa marca ou sem produto). Chamar a Garimpeira.`);
   if (fila.length && erros / fila.length > 0.1) alertas.push(`${erros} de ${fila.length} posts da geral deram erro de envio ontem.`);
 
   // (3) leitura de venda atrasada
@@ -70,21 +77,21 @@ export async function POST(request: Request) {
   for (const fonte of ["ml", "shopee"]) {
     const { data } = await db.from("affiliate_sales").select("synced_at").eq("source", fonte).order("synced_at", { ascending: false }).limit(1);
     sync[fonte] = (data?.[0] as { synced_at: string } | undefined)?.synced_at ?? null;
-    if (horasDesde(sync[fonte]) > 20) alertas.push(`Venda do ${NOME[fonte]} sem leitura desde ${sync[fonte] ? brtDia(Date.parse(sync[fonte]!)) : "nunca"} (login caiu ou conta errada).`);
+    if (horasDesde(sync[fonte]) > 20) urgentes.push(`Venda do ${NOME[fonte]} sem leitura desde ${sync[fonte] ? brtDia(Date.parse(sync[fonte]!)) : "nunca"} (login caiu ou conta errada).`);
   }
   const { data: amz } = await db.from("afiliado_etiquetas_diario").select("dia").eq("fonte", "amazon").eq("tag", "manualdorec0c-20").order("dia", { ascending: false }).limit(1);
   const amzDia = (amz?.[0] as { dia: string } | undefined)?.dia ?? null;
-  if (!amzDia || amzDia < somaDias(hoje, -3)) alertas.push(`Venda da Amazon parada em ${amzDia ?? "nunca"} (abrir o Chrome do Manual logado nos Associados).`);
+  if (!amzDia || amzDia < somaDias(hoje, -3)) urgentes.push(`Venda da Amazon parada em ${amzDia ?? "nunca"} (abrir o Chrome do Manual logado nos Associados).`);
 
   // (3b) lojas lidas pelo Chrome do Manual (tarefa diária vendas-lojas-sync): 3 dias sem leitura = avisar
   for (const [fonte, nome] of [["magalu", "Magalu"], ["natura", "Natura"]] as const) {
     const { data } = await db.from("affiliate_sales").select("synced_at").eq("source", fonte).order("synced_at", { ascending: false }).limit(1);
     sync[fonte] = (data?.[0] as { synced_at: string } | undefined)?.synced_at ?? null;
-    if (horasDesde(sync[fonte]) > 72) alertas.push(`Venda da ${nome} sem leitura desde ${sync[fonte] ? brtDia(Date.parse(sync[fonte]!)) : "nunca"} (Chrome do Manual fechado ou deslogado).`);
+    if (horasDesde(sync[fonte]) > 72) urgentes.push(`Venda da ${nome} sem leitura desde ${sync[fonte] ? brtDia(Date.parse(sync[fonte]!)) : "nunca"} (Chrome do Manual fechado ou deslogado).`);
   }
   const { data: aw } = await db.from("afiliado_etiquetas_diario").select("dia").eq("fonte", "awin").order("dia", { ascending: false }).limit(1);
   sync.awin = (aw?.[0] as { dia: string } | undefined)?.dia ?? null;
-  if (!sync.awin || sync.awin < somaDias(hoje, -3)) alertas.push(`Awin sem leitura desde ${sync.awin ?? "nunca"}.`);
+  if (!sync.awin || sync.awin < somaDias(hoje, -3)) urgentes.push(`Awin sem leitura desde ${sync.awin ?? "nunca"}.`);
 
   // (4) venda de anteontem contra a mediana do mesmo dia da semana (4 semanas antes)
   const desde = somaDias(anteontem, -28);
@@ -111,5 +118,12 @@ export async function POST(request: Request) {
       alertas.push(`${NOME[fonte] ?? "Amazon"}: ${brl(valor)} de comissão em ${anteontem}, metade ou menos do normal desse dia da semana (${brl(med)}).`);
   }
 
-  return NextResponse.json({ hoje, ontem, anteontem, alertas, posts: { total, porLoja, erros }, sync: { ...sync, amazon: amzDia }, venda: resumoVenda });
+  // (5) 16/12: corte automático de produto sem venda (corte-sem-venda.ts)
+  let corte: { cortados: { titulo: string; posts: number; loja: string }[]; liberados: number } = { cortados: [], liberados: 0 };
+  if (CORTE_LIGADO) {
+    try { corte = await corteSemVenda(db, true); } catch (e) { alertas.push(`Corte de produto sem venda falhou: ${e instanceof Error ? e.message : e}`); }
+    if (corte.cortados.length) alertas.push(`Tirei por 30 dias ${corte.cortados.length} produto(s) postado(s) 3x ou mais em 14 dias sem venda: ${corte.cortados.slice(0, 5).map((c) => c.titulo.slice(0, 40) + " (" + c.posts + "x)").join("; ")}. A vaga vai pro próximo da fila.`);
+  }
+
+  return NextResponse.json({ hoje, ontem, anteontem, alertas, urgentes, corte, posts: { total, porLoja, erros }, sync: { ...sync, amazon: amzDia }, venda: resumoVenda });
 }

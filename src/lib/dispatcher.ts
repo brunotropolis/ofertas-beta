@@ -16,6 +16,7 @@
 
 import { ehDia1111, ehDiaFritar, PERFIL_GEEK } from "./auto-enqueue";
 import { conferirPrecoAntesDePostar } from "@/lib/conferir-preco";
+import { CONFERIR_LINK_LIGADO, conferirLink } from "@/lib/conferir-link";
 import { filtroGoogle } from "@/lib/filtro-google";
 import { carregarBloqueios, motivoBloqueio } from "@/lib/bloqueados";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -654,6 +655,11 @@ export async function publishQueueItemForCampaign(
     linkBase = await linkDaLoja(linkBase, (pf?.short_domain as string | null) ?? null, o.platform, cod);
     o.affiliate_url = linkBase;
     codLnks = cod;
+    // 16/12 (Bruno): link conferido até o fim antes de postar (conferir-link.ts). Errado = barra com o motivo.
+    if (CONFERIR_LINK_LIGADO && o.kind !== "cupom") {
+      const cl = await conferirLink(linkBase, lojaDoLink(linkBase, o.platform));
+      if (!cl.ok) throw new Error(`link não confere: ${cl.motivo}`);
+    }
     // 30/11: teste lnks.app.br — só em campanha com 2+ grupos de WhatsApp (metade recebe lnks, metade o direto)
     const nWa = groupList.filter((g) => !g.group_jid.startsWith("tg:")).length;
     // 30/11 (Bruno: "quero nos de beleza, fraldas, enxoval, brunotropolis, cupons e lar também"): as outras campanhas

@@ -40,7 +40,17 @@ if (linhas.length) {
     body: { origem: 'Ofertas', chave: 'desempenho:' + dia, nivel: 'resumo', texto }, json: true, returnFullResponse: true, ignoreHttpStatusErrors: true, timeout: 30000 });
   enviado = w.statusCode;
 }
-return [{ json: { alertas: linhas, enviado, resumo: r.body } }];
+// 16/12 (Bruno): leitura de venda atrasada e link errado saem na hora (urgente), um aviso por dia.
+const urg = (r.statusCode < 300 && r.body && r.body.urgentes) || [];
+let urgente = null;
+if (urg.length) {
+  const dia = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+  const u = await h.httpRequest({ url: 'https://avisos.brunotropolis.com.br/avisar', method: 'POST',
+    headers: { 'x-avisos-secret': ${JSON.stringify(env.AVISOS_SECRET)}, 'content-type': 'application/json' },
+    body: { origem: 'Ofertas', chave: 'desempenho-urgente:' + dia, nivel: 'urgente', texto: '🚨 Ofertas Maternas:\n' + urg.map((l) => '• ' + l).join('\n') }, json: true, returnFullResponse: true, ignoreHttpStatusErrors: true, timeout: 30000 });
+  urgente = u.statusCode;
+}
+return [{ json: { alertas: linhas, enviado, urgentes: urg, urgente, resumo: r.body } }];
 `;
 
 const nodes = [
