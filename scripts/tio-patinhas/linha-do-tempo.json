@@ -274,6 +274,11 @@
       "data": "2026-12-16",
       "tipo": "sistema",
       "o_que": "Maternas no jeito da equipe: janela 8h-18h, legenda por loja igual à equipe (programe e poupe, cupom Natura, retire na loja Magalu, sem aviso no fim), Magalu com link do app e de volta na geral (6%). Medir 23/12."
+    },
+    {
+      "data": "2026-12-16",
+      "tipo": "regra",
+      "texto": "Garimpeira para de postar (pente fino 2h). Carteiro confere link antes de postar; corte automático de produto sem venda (4 cortados); leitura atrasada vira aviso urgente."
     }
   ]
 }
