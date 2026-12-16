@@ -5,7 +5,7 @@
 //
 // Uso:
 //   node scripts/garimpeira/selecao.mjs [--n 12] [--sem-busca]          # só monta a pauta (nada muda)
-//   node scripts/garimpeira/selecao.mjs --agendar <arquivo-pauta> [--ids 1,3,5] [--inicio 9] [--fim 21]
+//   node scripts/garimpeira/selecao.mjs --agendar <arquivo-pauta> [--ids 1,3,5] [--inicio 9] [--fim 17]
 //       agenda a pauta (ou só os números escolhidos) na fila: cria a oferta pela porta /api/ingest quando ela ainda não
 //       existe, e põe na publication_queue com hora marcada. Campanhas: MATERNAS sempre, + FRALDAS (fralda) ou
 //       + ENXOVAL (enxoval, passeio, banho, amamentação, maternidade, roupa, sono).
@@ -41,7 +41,7 @@ if (tem("--agendar")) {
   const pauta = JSON.parse(fs.readFileSync(arq, "utf8"));
   const ids = arg("--ids") ? arg("--ids").split(",").map(Number) : pauta.itens.map((x) => x.n);
   const itens = pauta.itens.filter((x) => ids.includes(x.n));
-  const ini = +arg("--inicio", 9), fim = +arg("--fim", 21);
+  const ini = +arg("--inicio", 9), fim = +arg("--fim", 17);
   const passo = itens.length > 1 ? ((fim - ini) * 60) / (itens.length - 1) : 0;
   const base = new Date(`${hoje}T00:00:00-03:00`);
   const agoraMs = Date.now() + 10 * 60e3;

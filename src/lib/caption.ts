@@ -217,7 +217,7 @@ function linhaPrazo(offer: CaptionOffer): string | null {
  * Corpo do post de PRODUTO (estilo maternidade). `creative` = 2 linhas da IA (ou null).
  * Fralda usa o cabeçalho do grupo no lugar das linhas da IA.
  */
-export function buildMaternityCaption(offer: CaptionOffer, creative: string | null): string {
+export function buildMaternityCaptionV1(offer: CaptionOffer, creative: string | null): string {
   // 22/Out (Bruno: "retornar o que estava funcionando"): no formato da operação manual, o post ABRE com o
   // produto e o preço; da IA fica só a frase de benefício (2ª linha) logo abaixo do nome. Era: frase de
   // gancho da IA em cima + nome depois.
@@ -259,6 +259,140 @@ export function buildMaternityCaption(offer: CaptionOffer, creative: string | nu
   const lj = lojaDoLink(link, offer.platform, offer.url);
   parts.push(`${lj ? `${corDaLoja(lj)} ${nomeDaLoja(lj)}\n` : ""}Compre em: ${link}`);
   parts.push(AVISOS_FIM[hash((offer.title || "") + "fim") % AVISOS_FIM.length]);
+  return semLinkDeCanal(parts.join("\n\n"));
+}
+
+// ===================== 16/Dez: legenda IGUAL à da equipe, loja por loja =====================
+// Bruno (16/12): "pode produzir e começar a postar do jeito que você mapeou". Mapa: 3.026 posts da equipe no grupo #1
+// (04/08 a 09/10) x 2.005 do robô. Equipe: 4 a 6 blocos, sem ✅ fixo, sem linha da loja colorida, sem aviso no fim;
+// chamada ligada ao produto (fralda, enxoval, brincadeira, limpeza) ou euforia só quando o preço é bom; Amazon com
+// "programe e poupe" (49%); ML com cupom; Natura com cupom da consultoria (82%); Magalu com "retire na loja" (64%).
+// Volta ao modelo anterior = trocar o corpo de buildMaternityCaption por buildMaternityCaptionV1.
+const CH_EUFORIA = ["💥SUPER DICA💥", "💥OFERTA RELÂMPAGO💥", "💥BAIXOOOOOU💥", "‼️BARATOOOOO‼️", "📣 PRECINHOOOO📣",
+  "BAIXOUUUU! 🤩 ESSA É 🔝", "TÁ MUITO BARATOOOO! 🔝", "‼️OLHA ESSE PRECINHOOOO‼️", "🔥OFERTA RELÂMPAGO🔥", "🚨BAIXOUUUU MUITO🚨"];
+const FAM_CHAMADA: [RegExp, string][] = [
+  [/\bfralda/i, "OFERTAS DE FRALDAS 🚼"],
+  [/brinquedo|chocalho|mordedor|tapete de atividade|m[oó]bile|pel[uú]cia|livr(o|inho)|blocos de montar|andador|cubo did/i, "🥳HORA DA BRINCADEIRA🥳"],
+  [/sab[aã]o (l[ií]quido|em p[oó])|amaciante|lava[- ]roupas|tira[- ]manchas/i, "‼️MAMÃES QUE QUEREM PRATICIDADE NA HORA DA LIMPEZA‼️"],
+  [/ber[cç]o|carrinho|beb[eê] conforto|mois[eé]s|kit ber[cç]o|colch[aã]o|bolsa maternidade|mala maternidade|cadeirinha para (auto|carro)|body|mij[aã]o|macac[aã]o/i, "‼️PARA OS PAPAIS QUE ESTÃO ORGANIZANDO O ENXOVAL🤰❣️"],
+];
+function chamadaEquipe(offer: CaptionOffer): string | null {
+  const ex = chamadaExclusiva(offer);
+  if (ex) return ex;
+  const t = offer.title || "";
+  for (const [re, ch] of FAM_CHAMADA) if (re.test(t)) return ch;
+  if (offer.promo_meta?.menor_30d) return "MENOR PREÇO🤩";
+  const a = offer.price_current, o = offer.price_original;
+  const pct = a && o && o > a ? (1 - a / o) * 100 : 0;
+  const boa = (pct >= 25 && pct <= 80) || !!offer.coupon_code || !!offer.coupon_meta?.codes?.length || !!offer.cupom_dia;
+  return boa ? CH_EUFORIA[hash(t + (a ?? "")) % CH_EUFORIA.length] : null;
+}
+function nomeEquipe(offer: CaptionOffer): string {
+  const n = offer.promo_meta?.nome_curto?.trim(), d = offer.promo_meta?.detalhe?.trim();
+  if (n && d && (n + " " + d).length <= 80) return n + " " + d;
+  return n || (offer.title || "").trim();
+}
+function deConfiavel(offer: CaptionOffer, minPct = 0): number | null {
+  const a = offer.price_current, o = offer.price_original;
+  if (!a || !o || o <= a) return null;
+  const pct = (1 - a / o) * 100;
+  return pct > minPct && pct <= 80 ? o : null;
+}
+const codigosCupom = (offer: CaptionOffer): string[] =>
+  offer.coupon_meta?.codes?.length ? offer.coupon_meta.codes : offer.coupon_code ? [offer.coupon_code] : offer.cupom_dia ? [offer.cupom_dia.code] : [];
+const retiraNaLoja = (offer: CaptionOffer) => {
+  const u = offer.url || "";
+  const s = (u.match(/[?&]seller_id=([^&#]+)/) || [])[1];
+  return !s || s === "magazineluiza";
+};
+
+export function buildMaternityCaption(offer: CaptionOffer, creative: string | null): string {
+  const link = offer.affiliate_url || offer.url;
+  const lj = lojaDoLink(link, offer.platform, offer.url) || offer.platform || "";
+  const ch = chamadaEquipe(offer);
+  const nome = nomeEquipe(offer);
+  const fralda = isFralda(offer.title);
+  const linhasIa = (creative || "").split("\n").map((l) => l.trim()).filter(Boolean);
+  const frase0 = linhasIa.length >= 2 ? linhasIa.slice(1).join(" ") : "";
+  const frase = frase0 && frase0.length <= 90 && (ehReposicao(offer.title) || !/estoc|estoqu/i.test(frase0)) ? frase0 : "";
+  const a = offer.price_current;
+  const parts: string[] = [];
+  if (ch) parts.push(ch);
+  const cods = codigosCupom(offer);
+  const prazo = linhaPrazo(offer);
+
+  if (lj === "natura") {
+    parts.push(`*🔥${nome}🔥*`);
+    const p: string[] = [];
+    if (a != null) p.push(`*Por R$ ${num2(a)}*`);
+    if (cods.length) p.push(`🎟️Utilize o cupom: ${cods.map((c) => `*${c}*`).join(" ou ")}`);
+    parts.push(p.join("\n"));
+    const de = deConfiavel(offer);
+    if (de) parts.push(`> Custa R$ ${num2(de)}`);
+    if (prazo) parts.push(prazo);
+    parts.push(`NATURA\nCompre em: ${link}`);
+    return semLinkDeCanal(parts.join("\n\n"));
+  }
+
+  parts.push(`*${nome}*`);
+  if (frase && !fralda && (lj !== "amazon" || !ehReposicao(offer.title))) parts.push(frase);
+
+  if (lj === "amazon") {
+    const p: string[] = [];
+    if (a != null) p.push(`*Por: R$ ${num2(a)}*`);
+    const u = unitLine(offer);
+    if (u) p.push(u);
+    parts.push(p.join("\n"));
+    const de = deConfiavel(offer, 25);
+    if (de) parts.push(`> Custa R$ ${num2(de)}`);
+    if (prazo) parts.push(prazo);
+    if (offer.promo_meta?.prime_exclusive) parts.push(`_Exclusivo para Membros Prime_`);
+    if (cods.length) parts.push(`🏷️Utilize o cupom: ${cods.map((c) => `*${c}*`).join(" ou ")}`);
+    const pm = offer.promo_meta || {};
+    const pp = pm.programe_poupe || (/\bfralda|len[cç]os? umedecid/i.test(offer.title || "") && pm.amazon_seller !== false);
+    const ins = instructionLines({ ...offer, promo_meta: { ...pm, programe_poupe: !!pp } });
+    if (ins.length) parts.push(ins.join("\n"));
+    const fr = freteLine(offer);
+    if (fr) parts.push(fr);
+    parts.push(`Link 🔗 ${link}`);
+    return semLinkDeCanal(parts.join("\n\n"));
+  }
+
+  if (lj === "ml") {
+    const p: string[] = [];
+    if (a != null) p.push(`*Por R$ ${num2(a)}*`);
+    if (cods.length) p.push(`🏷️ Utilize o cupom: ${cods.map((c) => `*${c}*`).join(" ou ")}`);
+    else if (offer.promo_meta?.cupom_anuncio) p.push(`🏷️ Ative o cupom de ${offer.promo_meta.cupom_anuncio.replace(/\s*com cupom/i, "")} no anúncio`);
+    parts.push(p.join("\n"));
+    const de = deConfiavel(offer);
+    if (de) parts.push(`> Custa R$ ${num2(de)}`);
+    if (prazo) parts.push(prazo);
+    parts.push(`Link 🔗 ${link}`);
+    return semLinkDeCanal(parts.join("\n\n"));
+  }
+
+  if (lj === "magalu") {
+    const de = deConfiavel(offer);
+    if (de) parts.push(`> De R$ ${num2(de)}`);
+    if (a != null) parts.push(`*Por R$ ${num2(a)}*`);
+    if (cods.length) parts.push(`🏷️Utilize o cupom: ${cods.map((c) => `*${c}*`).join(" ou ")}`);
+    if (retiraNaLoja(offer)) parts.push("📦Retire na loja e não pague frete (Consulte a disponibilidade na sua região)");
+    if (prazo) parts.push(prazo);
+    parts.push(`Compre aqui: ${link}`);
+    return semLinkDeCanal(parts.join("\n\n"));
+  }
+
+  // Shopee e demais lojas: nome, frase, preço e link (1 em cada 3 posts da equipe era só isso)
+  const p: string[] = [];
+  if (a != null) p.push(`*Por: R$ ${num2(a)}*`);
+  const u = unitLine(offer);
+  if (u) p.push(u);
+  if (p.length) parts.push(p.join("\n"));
+  const de = deConfiavel(offer);
+  if (de) parts.push(`Custa: R$ ${num2(de)}`);
+  if (cods.length) parts.push(`🏷️Utilize o cupom: ${cods.map((c) => `*${c}*`).join(" ou ")}`);
+  if (prazo) parts.push(prazo);
+  parts.push(`Compre aqui: ${link}`);
   return semLinkDeCanal(parts.join("\n\n"));
 }
 

@@ -20,7 +20,7 @@ import { filtroGoogle } from "@/lib/filtro-google";
 import { carregarBloqueios, motivoBloqueio } from "@/lib/bloqueados";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildCouponCaption, buildMaternityCaption, isFralda, type PromoMeta } from "@/lib/caption";
-import { loadCuponsDoDia, melhorCupom } from "@/lib/cupom-do-dia";
+import { loadCuponsDoDia, melhorCupom, cupomNatura } from "@/lib/cupom-do-dia";
 import { CAMPANHA_CODIGO, LNKS_ETIQUETA, codigoCampanha, comGrupo, grupoNoLnks, linkDaLoja, linkLnks, lojaDoLink, marcaGrupo, nomeDaLoja, corDaLoja } from "@/lib/encurtar";
 import { intervaloFimDeSemana } from "@/lib/fim-de-semana";
 import { comPlantao, emPausaPlantao } from "@/lib/plantao";
@@ -632,6 +632,11 @@ export async function publishQueueItemForCampaign(
   if (!aviso && viaWaha && o.kind !== "cupom" && !o.coupon_code && !o.coupon_meta?.codes?.length) {
     const c = melhorCupom(await loadCuponsDoDia(db), o.platform, o.price_current, o.promo_meta);
     if (c) o.cupom_dia = { code: c.code, regra: c.regra };
+  }
+  // 16/12 (Garimpeira): Natura sai com o cupom da consultoria, como a equipe (82% dos posts)
+  if (!aviso && o.platform === "natura" && o.kind !== "cupom" && !o.coupon_code && !o.coupon_meta?.codes?.length) {
+    const cn = await cupomNatura(db);
+    if (cn) o.cupom_dia = { code: cn, regra: "" };
   }
   // 04/Nov: post sai com o link DIRETO da loja (como no manual), não mais com o link curto que contava clique
   // por grupo. Desfazer = trocar linkDaLoja por garantirLinkCurto(db, o.id, linkBase, dominio, o.platform, o.kind).

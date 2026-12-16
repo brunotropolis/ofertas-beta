@@ -142,7 +142,7 @@ const META_ML = 0.45;
 const META_AMAZON = 0.33;
 // 20/Nov: Magalu entra nas Maternas (vitrine da Day, link sem API). Só aparece depois que o Chrome leu foto e preço.
 // 08/Dez (Garimpeira): 10% > 2%. Magalu deu R$ 63 de comissão em 30 dias com ~90 posts nas Maternas.
-const META_MAGALU = 0.02;
+const META_MAGALU = 0.06; // 16/12: equipe postava 6% de Magalu no grupo #1 (2,9/dia), 65% com link do app
 // 25/Nov (Bruno: "pode colocar Magalu para rodar novamente nos grupos de ofertas mas coloca nos grupos de lar"):
 // no grupo do Lar a Magalu vira 30% (era o que a equipe postava de Magalu: lavanderia, cozinha, casa).
 const PERFIL_LAR = "9b2a012e-4d44-41b3-8f1c-896c55c57d18";
@@ -400,7 +400,7 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
     // Amazon acima de R$ 200 só fralda (desde set nenhuma unidade vendida acima de R$ 200 na Amazon; cadeirinha,
     // carrinho, câmera e air fryer da Amazon só ocupavam vaga). Bebê caro segue no ML, onde R$ 200+ é ~40% da comissão.
     if (maternas && (c.categoria ?? "geral") === "geral" && o.kind !== "cupom") {
-      if (o.platform === "magalu") return false;
+      // 16/12 (Bruno: "pode sim"): Magalu volta pra geral com o link do app (onelink), que era o da equipe
       if (o.platform === "amazon" && (o.price_current ?? 0) > 200 && !isFralda(tt)) return false;
     }
     return true;

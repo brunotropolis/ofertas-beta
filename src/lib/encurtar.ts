@@ -1,3 +1,4 @@
+import { magaluLinkApp } from "@/lib/magalu";
 /**
  * Link curto da marca (22/Out): todo link postado nos grupos passa pelo nosso encurtador
  * (<short_domain>/l/<slug>) pra contar clique por grupo. Ofertas que chegaram com link direto da loja
@@ -370,7 +371,7 @@ export async function linkDaLoja(link: string, shortDomain: string | null, plata
   // oficial; o link fica com o domínio da loja (decisão 04/Nov: não esconder a loja), só sem o nome do produto.
   // Testados no Chrome/curl: abrem o produto e mantêm a loja da Day (magazinemanualdorn / consultoria).
   const mg = destino.match(/^https:\/\/www\.magazinevoce\.com\.br\/([^/?#]+)\/[^?#]*?\/p\/([a-z0-9]{6,})\//i);
-  if (mg) return `https://www.magazinevoce.com.br/${mg[1]}/p/${mg[2]}/`;
+  if (mg) return (await magaluLinkApp(destino, campanha)) || `https://www.magazinevoce.com.br/${mg[1]}/p/${mg[2]}/`; // 16/12: link do app (onelink), como a equipe
   const nt = destino.match(/^https:\/\/www\.minhaloja\.natura\.com\/p\/[^/?#]+\/((?:NAT|AVN)BRA-\d+)/i);
   if (nt) {
     const cons = (destino.match(/[?&]consultoria=([^&#]+)/) || [])[1] || "manualdorecemnascido";

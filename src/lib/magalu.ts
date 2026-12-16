@@ -69,3 +69,32 @@ export async function lerMagalu(db: DB, sku: string): Promise<LeituraMagalu | nu
 }
 
 export const skuDaOferta = (url: string | null | undefined) => (url ? caminhoDaUrl(url)?.sku ?? null : null);
+
+/**
+ * 16/Dez (Garimpeira, Bruno: "magalu, analisa bem como funciona lá"): link do APP do Magalu, igual ao da equipe manual.
+ * 65% dos links da equipe eram magazineluiza.onelink.me (abre o app, onde a mãe já está logada) e o robô mandava pro
+ * site magazinevoce, que não abre o app: a comissão caiu de R$ 200-700/mês pra R$ 3-12 com o mesmo volume de posts.
+ * O gerador oficial do painel (ia.magalu.com.br/static/link.html, "Gerador de link" do Influenciador Magalu) chama esta
+ * rota pública, sem login; devolve o onelink com partner_id/promoter_id da loja. Falhou = segue o link da vitrine.
+ */
+const cacheApp = new Map<string, string>();
+export async function magaluLinkApp(vitrineUrl: string, campanha: string): Promise<string | null> {
+  const loja = (vitrineUrl.match(/magazinevoce\.com\.br\/(?:magazine)?([a-z0-9_-]+)\//i) || [])[1];
+  const c = caminhoDaUrl(vitrineUrl);
+  if (!loja || !c) return null;
+  const chave = `${loja}|${c.caminho}|${campanha}`;
+  if (cacheApp.has(chave)) return cacheApp.get(chave)!;
+  try {
+    const r = await fetch("https://ia.magalu.com.br/api/v1/links/generate", {
+      method: "POST",
+      headers: { "content-type": "application/json", "user-agent": "Mozilla/5.0" },
+      body: JSON.stringify({ url: urlMagalu(c.caminho), store_name: loja, utm_campaign: campanha || "ofertas", utm_source: "whatsapp", utm_medium: "grupo" }),
+      signal: AbortSignal.timeout(8000),
+    });
+    const j = (await r.json()) as { status?: string; shortlink_url?: string; affiliate_url?: string; store_name?: string };
+    const link = j.shortlink_url || j.affiliate_url;
+    if (j.status !== "success" || !link || !/^https:\/\/magazineluiza\.onelink\.me\//.test(link)) return null;
+    cacheApp.set(chave, link);
+    return link;
+  } catch { return null; }
+}
