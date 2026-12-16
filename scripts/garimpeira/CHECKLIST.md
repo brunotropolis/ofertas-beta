@@ -1,0 +1,58 @@
+# Checklist da Garimpeira (Ofertas Maternas)
+
+Bruno, 16/12/2026: "você não vai me mandar nenhum dado sem passar todo o relatório antes". Vale para todo número que eu der, em relatório, conversa ou pente fino. Sem o item marcado, o número não sai. Se uma leitura falhar, digo qual loja ficou de fora e por quê, e não fecho conclusão sem ela.
+
+## 1. Antes de qualquer número: as 5 leituras em dia
+
+| Loja | De onde vem | Em dia quando |
+|---|---|---|
+| Mercado Livre | `affiliate_sales` (sync 8h e 14h) + funil de cliques do painel ML | leitura de hoje |
+| Shopee | `affiliate_sales` (sync 8h e 14h) + portal de afiliados (cliques) | leitura de hoje |
+| Amazon | `afiliado_etiquetas_diario` por etiqueta (`mrnofmaternas`, `fraldas`, `cupons`, `enxoval`) + total `manualdorec0c-20` | até ontem (tarefa `amazon-vendas-sync`; Chrome do Manual conectado) |
+| Natura | `affiliate_sales` source natura (tarefa `vendas-lojas-sync`) | até ontem |
+| Magalu | `affiliate_sales` source magalu (painel Influenciador Magalu, loja manualdorn) | até ontem |
+
+- [ ] Rodei a cobertura e anotei a data da última leitura de cada loja.
+- [ ] Leitura atrasada: rodei a leitura antes de falar. Se não deu (login caído, Chrome fechado), o relatório começa dizendo qual loja está sem dado.
+- [ ] Hoje e ontem de ML/Shopee são parciais: nunca comparar dia em aberto com dia fechado.
+
+## 2. Todo relatório traz as 5 lojas, sempre
+
+- [ ] Por loja: posts, cliques, vendas, comissão e **R$ por post**, contra 3 bases: média das últimas 8 semanas, mesma semana de 2025 (`ofertas_historico_comissao`) e equipe manual (jan a set/2026).
+- [ ] **Loja que caiu para menos da metade da base fica em vermelho no topo**, mesmo que ninguém tenha perguntado. Foi assim que o Magalu passou de R$ 200-700 para R$ 3-12 por mês sem aviso. A Natura subiu e também não foi dito.
+- [ ] Conversão da Amazon por etiqueta (clique > pedido): queda de mais de 1/3 contra a média = vermelho (03/12: de 20-25% para 13-14%).
+- [ ] Cliques do ML por semana: queda de mais de 1/3 = vermelho (dezembro: de 2.400 para 1.000).
+- [ ] Nada de "pista forte" ou "parece": cada causa vem com o número que prova. Se não está provada, digo que não está.
+
+## 3. Links: conferidos antes de postar e no pente fino
+
+| Loja | O link tem que levar para | Marca nossa |
+|---|---|---|
+| Amazon | página do produto (`/dp/`) | `tag=mrnofmaternas-20` (ou a etiqueta da campanha) |
+| Mercado Livre | produto (`meli.la` > `/social/manualdorecemnascido`) | `matt_word=asofertasmaternas` |
+| Shopee | produto (`s.shopee.com.br`) | `mmp_pid=an_18177790005` |
+| Magalu | **app** (`magazineluiza.onelink.me/589508454/...`) | loja `manualdorn` (partner/promoter) |
+| Natura | produto em `minhaloja.natura.com` | `consultoria=manualdorecemnascido` |
+
+- [ ] Abro o link e sigo o redirecionamento até o fim: precisa abrir o **produto** (não 404, não busca, não a home) e manter a marca.
+- [ ] O preço do post bate com o da loja (ML e Shopee já conferem no envio; a Amazon passa pelo Amazon Refresh).
+- [ ] Toda vez que um formato de link muda (como lnks em 14/12 e Magalu em 16/12), confiro **a comissão daquela loja nos 7 dias seguintes**.
+
+## 4. Produto: cortar ou substituir
+
+- [ ] Produto postado 3 vezes ou mais em 14 dias sem nenhuma venda (ML e Shopee pela venda; Amazon pelo produto do mês) sai, e entra o campeão da mesma família no lugar.
+- [ ] Família ou faixa de preço com R$ por post abaixo da metade da base por 2 semanas: teto ou corte, **sempre com o substituto dito junto**.
+- [ ] Muitos cliques e nenhuma venda (5 ou mais): olhar preço e loja antes de postar de novo.
+- [ ] Amazon acima de R$ 200 só se for fralda (desde setembro, nada acima de R$ 200 vendeu na Amazon).
+
+## 5. Formato e horário (jeito da equipe, desde 16/12)
+
+- [ ] Posts das 8h às 18h.
+- [ ] Texto por loja igual ao da equipe (`buildMaternityCaption`): sem ✅ fixo, sem linha colorida da loja e sem aviso no fim. Amazon com "programe e poupe" em fralda e lenço; Natura com cupom; Magalu com "Retire na loja".
+- [ ] `node scripts/garimpeira/pente.mjs --horas 2` sem alerta.
+
+## 6. Mudança de regra
+
+- [ ] Uma mudança por vez, com o número de antes anotado no 🧭 do diário e na `linha-do-tempo.json`.
+- [ ] Data para medir já marcada. Se ficar abaixo da base por 2 dias seguidos, desfaço no mesmo dia e aviso o Bruno.
+- [ ] Mudança que mexe em decisão registrada: mostro a decisão anterior com a data antes de fazer.
