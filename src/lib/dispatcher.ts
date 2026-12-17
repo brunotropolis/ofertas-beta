@@ -635,7 +635,8 @@ export async function publishQueueItemForCampaign(
     if (c) o.cupom_dia = { code: c.code, regra: c.regra };
   }
   // 16/12 (Garimpeira): Natura sai com o cupom da consultoria, como a equipe (82% dos posts)
-  if (!aviso && o.platform === "natura" && o.kind !== "cupom" && !o.coupon_code && !o.coupon_meta?.codes?.length) {
+  // 17/12: oferta Avon/Natura do coletor chega com platform null: a loja vem do link.
+  if (!aviso && lojaDoLink(o.affiliate_url || o.url || "", o.platform) === "natura" && o.kind !== "cupom" && !o.coupon_code && !o.coupon_meta?.codes?.length) {
     const cn = await cupomNatura(db);
     if (cn) o.cupom_dia = { code: cn, regra: "" };
   }

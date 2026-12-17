@@ -84,17 +84,24 @@ export async function magaluLinkApp(vitrineUrl: string, campanha: string): Promi
   if (!loja || !c) return null;
   const chave = `${loja}|${c.caminho}|${campanha}`;
   if (cacheApp.has(chave)) return cacheApp.get(chave)!;
-  try {
-    const r = await fetch("https://ia.magalu.com.br/api/v1/links/generate", {
-      method: "POST",
-      headers: { "content-type": "application/json", "user-agent": "Mozilla/5.0" },
-      body: JSON.stringify({ url: urlMagalu(c.caminho), store_name: loja, utm_campaign: campanha || "ofertas", utm_source: "whatsapp", utm_medium: "grupo" }),
-      signal: AbortSignal.timeout(8000),
-    });
-    const j = (await r.json()) as { status?: string; shortlink_url?: string; affiliate_url?: string; store_name?: string };
-    const link = j.shortlink_url || j.affiliate_url;
-    if (j.status !== "success" || !link || !/^https:\/\/magazineluiza\.onelink\.me\//.test(link)) return null;
-    cacheApp.set(chave, link);
-    return link;
-  } catch { return null; }
+  // 17/12: falhava calado no servidor (1º post Magalu do dia saiu sem onelink). Agora tenta 2x, 15s, e loga o motivo.
+  let motivo = "";
+  for (let t = 0; t < 2; t++) {
+    try {
+      const r = await fetch("https://ia.magalu.com.br/api/v1/links/generate", {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json", "user-agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36", origin: "https://ia.magalu.com.br", referer: "https://ia.magalu.com.br/static/link.html" },
+        body: JSON.stringify({ url: urlMagalu(c.caminho), store_name: loja, utm_campaign: campanha || "ofertas", utm_source: "whatsapp", utm_medium: "grupo" }),
+        signal: AbortSignal.timeout(15000),
+      });
+      const txt = await r.text();
+      let j: { status?: string; shortlink_url?: string; affiliate_url?: string } = {};
+      try { j = JSON.parse(txt); } catch { /* não-JSON */ }
+      const link = j.shortlink_url || j.affiliate_url;
+      if (j.status === "success" && link && /^https:\/\/magazineluiza\.onelink\.me\//.test(link)) { cacheApp.set(chave, link); return link; }
+      motivo = `HTTP ${r.status} ${txt.slice(0, 160)}`;
+    } catch (e) { motivo = String(e).slice(0, 160); }
+  }
+  console.log("[magalu-app] sem onelink", loja, c.sku, motivo);
+  return null;
 }
