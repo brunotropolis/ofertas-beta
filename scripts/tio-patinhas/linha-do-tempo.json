@@ -279,6 +279,11 @@
       "data": "2026-12-16",
       "tipo": "regra",
       "texto": "Garimpeira para de postar (pente fino 2h). Carteiro confere link antes de postar; corte automático de produto sem venda (4 cortados); leitura atrasada vira aviso urgente."
+    },
+    {
+      "data": "2026-12-17",
+      "tipo": "sistema",
+      "o_que": "Natura incluída na geral das Maternas: piso 10% (meta_lojas) e intervalo 5 > 3 min pra somar ~5 posts Natura/dia sem tirar vaga das outras lojas. Medir 18-24/12 pela comissão Natura."
     }
   ]
 }

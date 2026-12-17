@@ -1,0 +1,271 @@
+{
+ "campaign": "c3fa658f-fb1d-4a65-a978-3576506e62a0",
+ "timer_minutes": 5,
+ "regras": {
+  "marcas": [
+   "burigotto",
+   "galzerano",
+   "cosco",
+   "kiddo",
+   "maxi baby",
+   "voyage",
+   "safety 1st",
+   "chicco",
+   "fisher price",
+   "clingo",
+   "motorola",
+   "philips",
+   "avent",
+   "infanti",
+   "tutti baby",
+   "multikids baby",
+   "mastela",
+   "dican",
+   "kuka",
+   "lillo",
+   "nuk",
+   "mam",
+   "tommee",
+   "dr brown",
+   "medela",
+   "lansinoh",
+   "carter",
+   "pimpolho",
+   "hering",
+   "buba",
+   "munchkin",
+   "skip hop",
+   "joie",
+   "graco",
+   "maxi cosi",
+   "abc design",
+   "litet",
+   "baby trend",
+   "kikkaboo",
+   "tip top",
+   "elian",
+   "comtac",
+   "bright starts",
+   "baby einstein",
+   "intelbras",
+   "girotondo",
+   "papi",
+   "ninho",
+   "nestle",
+   "aptamil",
+   "mustela",
+   "weleda",
+   "granado",
+   "johnson",
+   "pampers",
+   "huggies",
+   "bepantol",
+   "natura"
+  ],
+  "categorias": [
+   {
+    "loja": "natura.com",
+    "meta": 6,
+    "nome": "Natura (loja da Day)",
+    "teto": null,
+    "palavras": []
+   },
+   {
+    "meta": 0,
+    "nome": "Fralda XG/XXG (teto)",
+    "teto": 4,
+    "palavras": [
+     "xg",
+     "xxg",
+     "xxxg"
+    ]
+   },
+   {
+    "meta": 0,
+    "nome": "Fralda RN (teto)",
+    "teto": 2,
+    "palavras": [
+     "rn",
+     "rn+"
+    ]
+   },
+   {
+    "meta": 3,
+    "nome": "Mustela",
+    "teto": null,
+    "palavras": [
+     "mustela"
+    ]
+   },
+   {
+    "meta": 2,
+    "nome": "Algodão quadrado",
+    "teto": null,
+    "palavras": [
+     "algodao quadrado",
+     "quadrados de algodao",
+     "algodao em disco",
+     "bellacotton"
+    ]
+   },
+   {
+    "meta": 0,
+    "nome": "Lenço umedecido",
+    "teto": 8,
+    "palavras": [
+     "lencos umedecid",
+     "toalhas umedecid"
+    ]
+   },
+   {
+    "meta": 5,
+    "nome": "Pomada e assadura",
+    "teto": null,
+    "palavras": [
+     "bepantol",
+     "pomada",
+     "assadura",
+     "desitin",
+     "hipoglos",
+     "weleda",
+     "cetrilan",
+     "dermodex"
+    ]
+   },
+   {
+    "meta": 3,
+    "nome": "Sabão e amaciante de bebê",
+    "teto": null,
+    "palavras": [
+     "sabao liquido",
+     "sabao em po",
+     "lava roupas",
+     "amaciante",
+     "ola bebe"
+    ]
+   },
+   {
+    "meta": 0,
+    "nome": "Roupa de bebê (teto)",
+    "teto": 4,
+    "palavras": [
+     "body",
+     "bodies",
+     "macacao",
+     "mijao",
+     "conjunto bebe",
+     "conjunto de bebe",
+     "pijama",
+     "roupa de bebe",
+     "roupinha",
+     "sapatinho",
+     "meia",
+     "meias"
+    ]
+   },
+   {
+    "meta": 0,
+    "nome": "Banho e higiene (teto)",
+    "teto": 3,
+    "palavras": [
+     "sabonete",
+     "shampoo",
+     "hidratante",
+     "colonia",
+     "condicionador"
+    ]
+   },
+   {
+    "meta": 8,
+    "nome": "Enxoval e equipamento de marca boa",
+    "teto": null,
+    "variar": true,
+    "palavras": [
+     "cadeira de alimenta",
+     "cadeira de refei",
+     "cadeira para alimenta",
+     "cadeira para refei",
+     "cadeira alimenta",
+     "cadeira refei",
+     "cadeirao",
+     "carrinho de beb",
+     "carrinho de passeio",
+     "carrinho passeio",
+     "travel system",
+     "berco",
+     "moises",
+     "cercad",
+     "chiqueir",
+     "baba eletr",
+     "monitor de beb",
+     "banheira",
+     "bomba de",
+     "bomba tira",
+     "tira leite",
+     "extrator de leite",
+     "esteriliz",
+     "aquecedor de mamadeira",
+     "cadeira de descanso",
+     "cadeira de balan",
+     "balanco eletrico",
+     "balanco autom",
+     "bebe conforto",
+     "cadeirinha",
+     "cadeira de carro",
+     "cadeira de auto",
+     "cadeira para carro",
+     "cadeira para auto",
+     "tapete de atividade",
+     "andador",
+     "canguru",
+     "sling",
+     "mochila maternidade",
+     "bolsa maternidade",
+     "trocador",
+     "comoda"
+    ],
+    "preco_max": 500,
+    "preco_min": 30,
+    "marca_primeiro": true
+   },
+   {
+    "meta": 2,
+    "nome": "Leite, fórmula e papinha",
+    "teto": null,
+    "palavras": [
+     "leite em po",
+     "formula infantil",
+     "nan",
+     "aptamil",
+     "milnutri",
+     "ninho",
+     "nestonutri",
+     "papinha",
+     "mucilon",
+     "cereal infantil",
+     "composto lacteo"
+    ]
+   },
+   {
+    "meta": 0,
+    "nome": "Aparelho de saúde (termômetro, aspirador nasal)",
+    "teto": 3,
+    "palavras": [
+     "aspirador nasal",
+     "sugador",
+     "termometro",
+     "nebuliz",
+     "inalador",
+     "umidificador",
+     "seringa",
+     "lavagem nasal",
+     "soro fisiol"
+    ]
+   }
+  ],
+  "teto_shopee": 18,
+  "so_categorias": false,
+  "sem_marca_abaixo_de": null,
+  "shopee_generico_abaixo_de": 20
+ }
+}
