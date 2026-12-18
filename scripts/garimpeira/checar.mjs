@@ -16,13 +16,18 @@ const A = []; const media = a => a.length ? a.reduce((x, y) => x + y, 0) / a.len
 console.log(`CHECK ${dia} ${loc(agora).toISOString().slice(11, 16)}`);
 
 const camps = await todos(`campaigns?select=id,name,auto_daily_cap,auto_window_start,auto_window_end&is_active=eq.true&perfil_id=in.(${PERFIS})&order=id`);
-const posts = await todos(`publication_queue?select=id,campaign_ids,published_at,scheduled_at,created_by,offer:offers(platform,title)&status=eq.published&published_at=gte.${iso(ini0 - 864e5)}&order=id`);
+const posts = await todos(`publication_queue?select=id,campaign_ids,published_at,scheduled_at,created_by,offer:offers(platform,title)&status=eq.published&published_at=gte.${iso(ini0 - 8 * 864e5)}&order=id`);
 for (const c of camps) {
   const meus = posts.filter(p => p.campaign_ids?.includes(c.id)), t = p => Date.parse(p.published_at);
   const hoje = meus.filter(p => t(p) >= ini0).sort((a, b) => t(a) - t(b)), a = PL?.ini ?? c.auto_window_start ?? 8, f = PL?.fim ?? c.auto_window_end ?? 21;
-  const teto = PL ? (PL.tetos[c.name] ?? Math.round(c.auto_daily_cap * PL.mult)) : c.id === GERAL && fds ? 30 : c.auto_daily_cap, esper = Math.round(teto * Math.min(1, Math.max(0, (h - a) / (f - a))));
+  const teto = PL ? (PL.tetos[c.name] ?? Math.round(c.auto_daily_cap * PL.mult)) : c.id === GERAL && fds ? 30 : c.auto_daily_cap;
+  // 18/12: "esperado" era o teto do dia proporcional à hora (80 na geral), que a geral nunca bate em dia útil (62 a 67) e
+  // gerava alarme falso. Agora é a mediana dos últimos dias do mesmo tipo (útil ou fim de semana) até esta mesma hora.
+  const hist = []; for (let d = 1; d <= 7; d++) { const i0 = ini0 - d * 864e5; if ([0, 6].includes(loc(i0 + 12 * 36e5).getUTCDay()) !== fds) continue; const n = meus.filter(p => t(p) >= i0 && t(p) < i0 + h * 36e5).length; if (n) hist.push(n); }
+  hist.sort((x, y) => x - y);
+  const esper = PL || !hist.length ? Math.round(teto * Math.min(1, Math.max(0, (h - a) / (f - a)))) : hist[Math.floor(hist.length / 2)];
   const dentro = h > a && h < f, parado = dentro ? (agora - Math.max(hoje.length ? t(hoje.at(-1)) : 0, ini0 + a * 36e5)) / 6e4 : 0;
-  const tarde = meus.filter(p => { const x = loc(t(p)).getUTCHours() + loc(t(p)).getUTCMinutes() / 60; return x >= f + .35 || x < a - .5; });
+  const tarde = meus.filter(p => t(p) >= ini0 - 864e5).filter(p => { const x = loc(t(p)).getUTCHours() + loc(t(p)).getUTCMinutes() / 60; return x >= f + .35 || x < a - .5; });
   console.log(`- ${c.name}: ${hoje.length} hoje (esperado ~${esper}, teto ${teto}), último há ${dentro ? Math.round(parado) + " min" : "-"}, fora do horário (24h+): ${tarde.length}`);
   if (/CANAL|CUPONS/.test(c.name)) continue; // ritmo depende do que aparece
   if (dentro && h > a + 2 && hoje.length < esper * .5) A.push(`${c.name}: só ${hoje.length} posts, esperado ~${esper}`);
