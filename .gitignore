@@ -49,3 +49,6 @@ backups/
 scripts/em-alta/.chrome-profile/
 scripts/em-alta/em_alta.log
 scripts/garimpeira/.saida/
+
+# planilhas recebidas (fora do git, repo publico)
+.entrada/

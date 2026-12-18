@@ -212,6 +212,29 @@ for (const c of cand) {
   out.push({ ...c, familia: fam, tipo, nota: +nota.toFixed(2), pros, contras, campanhas });
 }
 
+// --abastecer-shopee [--max 8]: (18/12, Bruno) a Garimpeira não posta mais, mas a busca dela era o que trazia Shopee
+// pro estoque (o coletor automático traz 2 a 11 por dia). Aqui só GRAVA as melhores da busca como oferta source=auto
+// (status draft); quem escolhe e posta é o publicador automático, pelas regras dele. Nada vai pra fila.
+if (tem("--abastecer-shopee")) {
+  const MAX = +arg("--max", 8), fam = {}, feitas = [];
+  const lista = out.filter((c) => c.plataforma === "shopee" && !c.offer_id && c.chave && c.afiliado_url && c.imagem && c.nota >= 6
+    && !c.contras.some((x) => /já (saiu|está)|barato demais/.test(x))).sort((a, b) => b.nota - a.nota);
+  for (const c of lista) {
+    if (feitas.length >= MAX) break;
+    if ((fam[c.familia] || 0) >= 2 || feitas.some((x) => parecido(x.titulo, c.titulo) >= 0.75)) continue;
+    const r = await fetch("https://app.buscadorgeek.com.br/api/ingest", {
+      method: "POST", headers: { "content-type": "application/json", "x-ingest-secret": env.CRON_SECRET_OFERTAS_BETA },
+      body: JSON.stringify({ source: "auto", source_ref: `garimpeira_shopee_${c.chave}`.slice(0, 200), platform: "shopee", kind: "produto", url: c.url, affiliate_url: c.afiliado_url, title: c.titulo, image_url: c.imagem, price_current: c.preco, price_original: c.preco_de && c.preco_de > c.preco ? c.preco_de : null, perfil: "ofertas-maternas", source_channel: "garimpeira abastece", promo_meta: { garimpeira: { dia: hoje, abastecer: true, nota: c.nota, familia: c.familia, origem: c.origem, pros: c.pros.slice(0, 3) } } }),
+    });
+    const j = await r.json().catch(() => ({}));
+    const ok = r.ok && !j.skipped;
+    console.log(`${ok ? (j.deduped ? "já tinha" : "estoque ") : "FALHOU  "} [${c.nota}] ${R(c.preco)} · ${c.familia} · ${c.titulo.slice(0, 70)}${ok ? "" : " · " + JSON.stringify(j).slice(0, 120)}`);
+    if (ok) { fam[c.familia] = (fam[c.familia] || 0) + 1; feitas.push(c); }
+  }
+  console.log(`ABASTECER SHOPEE ${hoje}: ${feitas.length} no estoque (candidatas shopee com nota >= 6: ${lista.length})`);
+  process.exit(0);
+}
+
 // 4) escolher: no máximo 2 por família, misturando lojas
 const N = +arg("--n", 12);
 out.sort((a, b) => b.nota - a.nota);
