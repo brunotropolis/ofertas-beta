@@ -367,6 +367,10 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
 
   const escolhidos: Cand[] = [];
   // tetos da geral (12/Nov): fralda fraca nunca; fralda forte até 15%; amamentação até 6%; brinquedo até 4%
+  // 15/12: na geral das Maternas, Amazon acima de R$ 200 só fralda. 18/12 (Bruno: "aplica a correção"): a vaga de
+  // gadget do Geek pulava essa regra (saiu Air Fryer de R$ 698); agora as duas usam esta mesma checagem
+  const amazonCaraNaGeral = (o: Cand) => maternas && (c.categoria ?? "geral") === "geral" && o.kind !== "cupom"
+    && o.platform === "amazon" && (o.price_current ?? 0) > 200 && !isFralda(o.title || "");
   const permitido = (o: Cand) => {
     const t = Math.max(total, 1); const tt = o.title || "";
     // 25/Nov (Bruno: "no brunotropolis quero que não poste brinquedos", depois de sair pista Hot Wheels F1 5Y+)
@@ -401,7 +405,7 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
     // carrinho, câmera e air fryer da Amazon só ocupavam vaga). Bebê caro segue no ML, onde R$ 200+ é ~40% da comissão.
     if (maternas && (c.categoria ?? "geral") === "geral" && o.kind !== "cupom") {
       // 16/12 (Bruno: "pode sim"): Magalu volta pra geral com o link do app (onelink), que era o da equipe
-      if (o.platform === "amazon" && (o.price_current ?? 0) > 200 && !isFralda(tt)) return false;
+      if (amazonCaraNaGeral(o)) return false;
     }
     return true;
   };
@@ -445,9 +449,9 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
       // tipo novo primeiro (Maternas, depois Geek); só repete tipo se não tiver nenhum outro
       const novo = (x: Cand) => ehGadget(x.title) && !tiposGadget.has(tipoGadget(x.title));
       o = pega(novo);
-      if (!o) { const i = poolGadgetGeek.findIndex((x) => !jaFoi(x) && novo(x)); if (i >= 0) o = poolGadgetGeek.splice(i, 1)[0]; }
+      if (!o) { const i = poolGadgetGeek.findIndex((x) => !jaFoi(x) && novo(x) && !amazonCaraNaGeral(x)); if (i >= 0) o = poolGadgetGeek.splice(i, 1)[0]; }
       if (!o) o = pega((x) => ehGadget(x.title));
-      if (!o) { const i = poolGadgetGeek.findIndex((x) => !jaFoi(x)); if (i >= 0) o = poolGadgetGeek.splice(i, 1)[0]; }
+      if (!o) { const i = poolGadgetGeek.findIndex((x) => !jaFoi(x) && !amazonCaraNaGeral(x)); if (i >= 0) o = poolGadgetGeek.splice(i, 1)[0]; }
       if (o) tiposGadget.add(tipoGadget(o.title));
     }
     if (!o && R?.meta_lojas) {
