@@ -20,7 +20,8 @@ Bruno, 16/12/2026: "você não vai me mandar nenhum dado sem passar todo o relat
 
 - [ ] Por loja: posts, cliques, vendas, comissão e **R$ por post**, contra 3 bases: média das últimas 8 semanas, mesma semana de 2025 (`ofertas_historico_comissao`) e equipe manual (jan a set/2026).
 - [ ] **Loja que caiu para menos da metade da base fica em vermelho no topo**, mesmo que ninguém tenha perguntado. Foi assim que o Magalu passou de R$ 200-700 para R$ 3-12 por mês sem aviso. A Natura subiu e também não foi dito.
-- [ ] Conversão da Amazon por etiqueta (clique > pedido): queda de mais de 1/3 contra a média = vermelho (03/12: de 20-25% para 13-14%).
+- [ ] **Grupos separados da conta da Day (18/12).** ML e Amazon somam a conta inteira. Para julgar o que os grupos fazem, uso só as etiquetas dos grupos: ML `asofertasmaternas` + `mrnoflnks` (até 14/12) + `mrnoffraldas`/`mrnofenxoval`/`mrnoflar`/`mrnofmae`; Amazon `mrnofmaternas-20` + as `mrnof*-20`. A `manualdorec0c-20` (Amazon) e a `manualmanual...` (ML) são bio, sites e Day: entram no total, nunca no julgamento de regra do publicador. Em 17/12 a conta caiu, mas os grupos estavam na base: a queda era da Day.
+- [ ] Conversão da Amazon por etiqueta (clique > pedido), **dos grupos** (`mrnofmaternas-20`) contra a média do mês **sem semana de Black** (01-15/12: 13,3%): queda de mais de 1/3 = vermelho.
 - [ ] Cliques do ML por semana: queda de mais de 1/3 = vermelho (dezembro: de 2.400 para 1.000).
 - [ ] Nada de "pista forte" ou "parece": cada causa vem com o número que prova. Se não está provada, digo que não está.
 
