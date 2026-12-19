@@ -2,13 +2,21 @@
 
 Bruno, 16/12/2026: "você não vai me mandar nenhum dado sem passar todo o relatório antes". Vale para todo número que eu der, em relatório, conversa ou pente fino. Sem o item marcado, o número não sai. Se uma leitura falhar, digo qual loja ficou de fora e por quê, e não fecho conclusão sem ela.
 
+## 0. Fonte única (Bruno, 18/12: "tá foda toda hora tu mandar uma resposta diferente")
+
+- [ ] **Todo número de venda, comissão, ticket ou média sai de `node scripts/garimpeira/levantamento.mjs`.** Nada de script avulso para comissão. Se precisar de um corte que ele não tem, acrescento NO script (com a regra escrita no cabeçalho) e só então uso.
+- [ ] As definições do cabeçalho do script são fixas: faturamento = comissão sem canceladas, dia BRT, mês corrente até o corte, Amazon total = linha `manualdorec0c-20` (já inclui as `mrnof*`, nunca somar), grupos só por etiqueta.
+- [ ] Bases são sempre as três do script: **equipe (mar a ago/26)**, **mesmo mês de 2025** e **últimos 28 dias**. Proibido escolher outra janela na hora (foi assim que surgiram "04 a 15/12", "11 a 24/12" e "17%" diferentes em cada resposta).
+- [ ] Se um número novo contradiz um que eu já dei, digo qual estava errado e por quê antes de seguir. A página `https://claude.ai/artifact/UFwb3zU9LFwcy3FT2ZHSEV` é refeita a cada relatório (`levantamento-pagina.mjs` + publicar no mesmo link).
+- [ ] **Regra do publicador: congelada até 21/12; depois, uma mudança por vez** com prazo e número de medida, medida antes da próxima (diário 🧭 18/12 ~20h).
+
 ## 1. Antes de qualquer número: as 5 leituras em dia
 
 | Loja | De onde vem | Em dia quando |
 |---|---|---|
 | Mercado Livre | `affiliate_sales` (sync 8h e 14h) + funil de cliques do painel ML | leitura de hoje |
 | Shopee | `affiliate_sales` (sync 8h e 14h) + portal de afiliados (cliques) | leitura de hoje |
-| Amazon | `afiliado_etiquetas_diario` por etiqueta (`mrnofmaternas`, `fraldas`, `cupons`, `enxoval`) + total `manualdorec0c-20` | até ontem (tarefa `amazon-vendas-sync`; Chrome do Manual conectado) |
+| Amazon | `afiliado_etiquetas_diario`: total do dia = `manualdorec0c-20` (já inclui as etiquetas); grupos = `mrnof*-20` | até ontem (tarefa `amazon-vendas-sync`; Chrome do Manual conectado) |
 | Natura | `affiliate_sales` source natura (tarefa `vendas-lojas-sync`) | até ontem |
 | Magalu | `affiliate_sales` source magalu (painel Influenciador Magalu, loja manualdorn) | até ontem |
 
