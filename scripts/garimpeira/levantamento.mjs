@@ -85,7 +85,18 @@ const grupos = { periodo: `${ini} a ${CORTE}`, dias: nd,
   amazon: { total: amzTot, grupos: amzGr, resto: +(amzTot - amzGr).toFixed(2) },
   ml: { grupos: mlGr, day: mlDay, outras: +(soma((r) => r.fonte === "ml") - mlGr - mlDay).toFixed(2) } };
 
-const out = { gerado: new Date().toISOString(), corte: CORTE, definicoes: "ver cabeçalho do levantamento.mjs", tabela, bases, grupos };
+// ── mudança de regra: antes × depois, SÓ etiquetas dos grupos (ML + Amazon), por dia ──
+// ANTES = 01 a 15/12 · DEPOIS = 17/12 até o corte (16/12 é o dia da mudança, fica fora). Corte máximo: anteontem (ontem é parcial).
+// Cupom do ML postado no grupo sai com a etiqueta manualmanual (20/12), então a venda de cupom fica de fora dos grupos.
+const anteontem = new Date(Date.now() - 3 * 36e5 - 2 * 864e5).toISOString().slice(0, 10);
+const FIM = CORTE < anteontem ? CORTE : anteontem;
+const ehGrupo = (r) => /^mrnof/.test(r.tag) || r.tag === "asofertasmaternas";
+const grDia = {}; for (const r of etq) if (r.dia >= "2026-12-01" && r.dia <= FIM && ["ml", "amazon"].includes(r.fonte) && ehGrupo(r)) ((grDia[r.dia] ??= { ml: 0, amazon: 0 })[r.fonte] += +r.comissao || 0);
+const med = (ds, l) => ds.length ? +(ds.reduce((a, d) => a + grDia[d][l], 0) / ds.length).toFixed(0) : null;
+const dA = Object.keys(grDia).filter((d) => d <= "2026-12-15"), dD = Object.keys(grDia).filter((d) => d >= "2026-12-17").sort();
+const antesDepois = { antes: { ml: med(dA, "ml"), amazon: med(dA, "amazon"), dias: dA.length }, depois: dD.map((d) => ({ dia: d, ml: Math.round(grDia[d].ml), amazon: Math.round(grDia[d].amazon) })) };
+
+const out = { gerado: new Date().toISOString(), corte: CORTE, definicoes: "ver cabeçalho do levantamento.mjs", tabela, bases, grupos, antesDepois };
 fs.mkdirSync(new URL("./.saida/", import.meta.url), { recursive: true });
 fs.writeFileSync(new URL("./.saida/levantamento.json", import.meta.url), JSON.stringify(out, null, 1));
 
@@ -97,5 +108,6 @@ for (const b of bases) console.log(b.loja.padEnd(8), f(b.equipe).padStart(10), f
 const tot = (k) => +bases.reduce((a, b) => a + (b[k] || 0), 0).toFixed(1);
 console.log("TOTAL   ", f(tot("equipe")).padStart(10), f(tot("ano2025")).padStart(15), f(tot("recente28")).padStart(12), f(tot("mesAtual")).padStart(10));
 console.log(`\nGRUPOS x RESTO (${grupos.periodo}, por dia): Amazon total ${(amzTot / nd).toFixed(0)} = grupos ${(amzGr / nd).toFixed(0)} + bio/sites ${((amzTot - amzGr) / nd).toFixed(0)} · ML grupos ${(mlGr / nd).toFixed(0)} + Day ${(mlDay / nd).toFixed(0)} + outras ${(grupos.ml.outras / nd).toFixed(0)}`);
+console.log("\nMUDANÇA DE 16/12, só grupos (ML+Amazon): antes " + (antesDepois.antes.ml + antesDepois.antes.amazon) + "/dia (ML " + antesDepois.antes.ml + ", Amazon " + antesDepois.antes.amazon + ", " + antesDepois.antes.dias + " dias) · " + antesDepois.depois.map((x) => `${x.dia}: ${x.ml + x.amazon} (ML ${x.ml}, Amazon ${x.amazon})`).join(" · "));
 console.log("\nMÊS A MÊS (2026)  com/dia | itens/dia | ticket | com/item");
 for (const m of meses.filter((m) => m >= "2026-01")) console.log(m, LOJAS.map((l) => { const x = linha(l, m); return `${l} ${f(x.comDia)}|${f(x.itensDia)}|${f(x.ticket)}|${f(x.comPorItem)}${x.parcial ? "*" : ""}`; }).join("  "));
