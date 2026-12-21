@@ -304,6 +304,11 @@
    "data": "2026-12-22",
    "tipo": "regra",
    "o_que": "Revisão de 21/12 noite: grade 6/h (dia útil 70: ML 28, Amazon 29, Shopee 8, Natura 5; Magalu fora da geral); oferta montada do Promoçãozinha (quantidade ou cupom de valor) fura a fila até 15 min; cupom vencido = produto não sai (canal 6h, coletor 24h); leitor só lê código depois do rótulo; cupom do ML voltou (Chrome 9225)"
+  },
+  {
+   "data": "2026-12-22",
+   "tipo": "regra",
+   "o_que": "Natura só com o cupom do mês da Natura (código de outra consultora descartado) e preço com o cupom; Natura do Telegram fora da geral. Magalu volta à geral só com cupom dos canais (mínimo até R$ 150) ligado a um produto de mãe vendido pela Magalu"
   }
  ]
 }
