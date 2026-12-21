@@ -22,7 +22,7 @@ import { carregarBloqueios, motivoBloqueio } from "@/lib/bloqueados";
 import { CODIGO_MORTO } from "@/lib/auto-categorias";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildCouponCaption, buildMaternityCaption, isFralda, type PromoMeta } from "@/lib/caption";
-import { loadCuponsDoDia, melhorCupom, cupomNatura } from "@/lib/cupom-do-dia";
+import { loadCuponsDoDia, melhorCupom, cupomNaturaInfo } from "@/lib/cupom-do-dia";
 import { CAMPANHA_CODIGO, LNKS_ETIQUETA, codigoCampanha, comGrupo, grupoNoLnks, linkDaLoja, linkLnks, lojaDoLink, marcaGrupo, nomeDaLoja, corDaLoja } from "@/lib/encurtar";
 import { intervaloFimDeSemana } from "@/lib/fim-de-semana";
 import { usaRotina, devidoAteAgora, inicioDaHora, janelaRotina } from "@/lib/rotina";
@@ -69,7 +69,7 @@ interface Offer {
   coupon_meta?: { codes?: string[]; loja?: string; regra?: string } | null;
   promo_meta?: PromoMeta | null;
   platform?: string | null;
-  cupom_dia?: { code: string; regra: string } | null;
+  cupom_dia?: { code: string; regra: string; pct?: number | null } | null;
 }
 interface QueueItem {
   id: string;
@@ -649,9 +649,11 @@ export async function publishQueueItemForCampaign(
   // Telegram até 6h, dos coletores até 24h; código esgotado conhecido (CODIGO_MORTO) nunca. Vencido = o produto não
   // sai. Campeão (já vendeu sem depender do cupom) sai sem o código.
   // 21/12 noite: oferta montada do Promoçãozinha que não saiu em 40 min não sai mais (condição/estoque some)
+  const cupMg = (o.promo_meta as { cupom_magalu?: { em?: string } } | null)?.cupom_magalu;
+  if (!aviso && cupMg?.em && Date.now() - new Date(cupMg.em).getTime() > 8 * 3600_000) throw new Error("cupom vencido: cupom da Magalu com mais de 8h");
   const montada = (o.promo_meta as { montada?: { em?: string } } | null)?.montada;
   if (!aviso && montada?.em && Date.now() - new Date(montada.em).getTime() > 40 * 60_000) throw new Error("oferta montada vencida (mais de 40 min)");
-  if (!aviso && o.kind !== "cupom" && (o.coupon_code || o.coupon_meta?.codes?.length)) {
+  if (!aviso && o.kind !== "cupom" && (o.coupon_code || o.coupon_meta?.codes?.length) && lojaDoLink(o.affiliate_url || o.url || "", o.platform) !== "natura") {
     const oo = o as unknown as { created_at?: string; source?: string | null; campeao?: boolean | null };
     const idadeH = (Date.now() - new Date(oo.created_at ?? 0).getTime()) / 3600_000;
     const limiteH = oo.source === "telegram" ? 6 : 24;
@@ -669,9 +671,16 @@ export async function publishQueueItemForCampaign(
   }
   // 16/12 (Garimpeira): Natura sai com o cupom da consultoria, como a equipe (82% dos posts)
   // 17/12: oferta Avon/Natura do coletor chega com platform null: a loja vem do link.
-  if (!aviso && lojaDoLink(o.affiliate_url || o.url || "", o.platform) === "natura" && o.kind !== "cupom" && !o.coupon_code && !o.coupon_meta?.codes?.length) {
-    const cn = await cupomNatura(db);
-    if (cn) o.cupom_dia = { code: cn, regra: "" };
+  // 21/12 noite (Bruno: "cupom da natura... não criar cupons falsos ou que não funcionam"): o código que vem dentro do
+  // post de produto dos canais é da consultora DELES (@amigacompra: PRIMEIRAML, BLACK, AMIGA, na loja amigacompraoficial)
+  // e não vale na loja da Day. Natura sai SÓ com o cupom do mês da Natura (DEZEMBRO, JUNHO, NATURAOFF: o mesmo em
+  // qualquer consultora, era o que a equipe usava), lido dos anúncios de cupom, dentro da validade, e com o preço já
+  // com o cupom quando o anúncio diz o % (os canais mostram assim).
+  if (!aviso && lojaDoLink(o.affiliate_url || o.url || "", o.platform) === "natura" && o.kind !== "cupom") {
+    o.coupon_code = null;
+    if (o.coupon_meta) o.coupon_meta = { ...o.coupon_meta, codes: [] };
+    const cn = await cupomNaturaInfo(db);
+    if (cn) o.cupom_dia = { code: cn.code, regra: "", pct: cn.pct };
   }
   // 04/Nov: post sai com o link DIRETO da loja (como no manual), não mais com o link curto que contava clique
   // por grupo. Desfazer = trocar linkDaLoja por garantirLinkCurto(db, o.id, linkBase, dominio, o.platform, o.kind).

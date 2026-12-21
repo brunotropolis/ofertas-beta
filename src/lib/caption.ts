@@ -30,7 +30,8 @@ export interface PromoMeta {
   adicione_max?: number | null; // "Adicione de 3 até 5 unidades"
   cupom_valor?: string | null; // "Destaque o cupom de R$ 3,30" (cupom de valor na página da Amazon)
   preco_cada?: boolean; // o post do canal diz "R$ X cada" (preço da condição, por unidade)
-  montada?: { canal?: string; em?: string } | null; // 21/12: oferta montada do Promoçãozinha (sai em até 15 min)
+  montada?: { canal?: string; em?: string } | null;
+  cupom_magalu?: { code: string; valor: number | null; pct: number | null; min: number; em?: string } | null; // 21/12: cupom dos canais ligado ao produto // 21/12: oferta montada do Promoçãozinha (sai em até 15 min)
   // coletores ML/Shopee (gatilhos de compra do próprio anúncio)
   rating?: number | null; // 4.9
   vendidos?: string | null; // "+100mil" / "+800"
@@ -62,7 +63,7 @@ export interface CaptionOffer {
   promo_meta?: PromoMeta | null;
   platform?: string | null;
   discount_pct?: number | null;
-  cupom_dia?: { code: string; regra: string } | null; // cupom geral do dia que vale pro preço (lib/cupom-do-dia)
+  cupom_dia?: { code: string; regra: string; pct?: number | null } | null; // cupom geral do dia que vale pro preço (lib/cupom-do-dia); pct = Natura
 }
 
 // aviso de urgência sempre que o post leva cupom (gatilho do grupo)
@@ -331,6 +332,9 @@ export function buildMaternityCaption(offer: CaptionOffer, creative: string | nu
     const p: string[] = [];
     if (a != null) p.push(`*Por R$ ${num2(a)}*`);
     if (cods.length) p.push(`🎟️Utilize o cupom: ${cods.map((c) => `*${c}*`).join(" ou ")}`);
+    // 21/12 noite: preço já com o cupom do mês, como os canais mostram (só quando o anúncio do cupom diz o %)
+    const pctN = offer.cupom_dia?.pct;
+    if (pctN && a != null && cods.length === 1 && cods[0] === offer.cupom_dia?.code) p.push(`*Com o cupom sai por R$ ${num2(a * (1 - pctN / 100))}*`);
     parts.push(p.join("\n"));
     const de = deConfiavel(offer);
     if (de) parts.push(`> Custa R$ ${num2(de)}`);
@@ -380,7 +384,12 @@ export function buildMaternityCaption(offer: CaptionOffer, creative: string | nu
     const de = deConfiavel(offer);
     if (de) parts.push(`> De R$ ${num2(de)}`);
     if (a != null) parts.push(`*Por R$ ${num2(a)}*`);
-    if (cods.length) parts.push(`🏷️Utilize o cupom: ${cods.map((c) => `*${c}*`).join(" ou ")}`);
+    // 21/12 noite: cupom dos canais ligado ao produto (auto-enqueue magaluComCupom)
+    const cm = offer.promo_meta?.cupom_magalu;
+    if (cm?.code) {
+      const final = a != null ? (cm.valor ? a - cm.valor : cm.pct ? a * (1 - cm.pct / 100) : null) : null;
+      parts.push(`🏷️Utilize o cupom: *${cm.code}*` + (final != null && final > 0 ? `\n*Com o cupom sai por R$ ${num2(final)}*` : "") + `\n_(compras acima de R$ ${num2(cm.min)})_`);
+    } else if (cods.length) parts.push(`🏷️Utilize o cupom: ${cods.map((c) => `*${c}*`).join(" ou ")}`);
     if (retiraNaLoja(offer)) parts.push("📦Retire na loja e não pague frete (Consulte a disponibilidade na sua região)");
     if (prazo) parts.push(prazo);
     parts.push(`Compre aqui: ${link}`);

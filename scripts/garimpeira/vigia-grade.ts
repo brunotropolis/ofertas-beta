@@ -6,7 +6,6 @@
 // Uso: npx tsx --tsconfig tsconfig.json scripts/garimpeira/vigia-grade.ts [--hora 14] [--teste]
 import { readFileSync, writeFileSync, mkdirSync } from "fs";
 import { gradeDaHora, lojaRotina, ROTINA_DESDE } from "../../src/lib/rotina";
-// @ts-expect-error módulo .mjs sem tipos
 import { todos } from "./_db.mjs";
 
 const CAMPANHA = "c3fa658f-fb1d-4a65-a978-3576506e62a0"; // OFERTAS MATERNAS (geral)

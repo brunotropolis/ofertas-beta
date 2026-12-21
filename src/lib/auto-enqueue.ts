@@ -404,6 +404,9 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
     // 25/Nov (Bruno: "aplica a correção em tudo"): regra única do perfil, igual nos grupos e canais (regras-perfil.ts)
     if (o.kind !== "cupom" && foraDoPerfil(c.perfil_id, tt)) return false;
     // 21/12 noite: oferta montada do Promoçãozinha vale até 15 min depois de sair lá (depois o estoque/condição some)
+    // 21/12 noite: Natura do Telegram sai com o preço e o cupom da loja de outra consultora (não confere na nossa);
+    // a Natura da geral vem do coletor da loja da Day (preço lido na nossa loja)
+    if (c.perfil_id === PERFIL_MATERNAS && o.source === "telegram" && /natura\.com/i.test(`${o.url ?? ""} ${o.affiliate_url ?? ""}`)) return false;
     const mont = (o.promo_meta as { montada?: { em?: string } } | null)?.montada;
     if (mont?.em && Date.now() - new Date(mont.em).getTime() > MONTADA_MS) return false;
     // 26/Nov (Bruno): lista de bloqueio do painel + nada de venda internacional
@@ -600,6 +603,82 @@ export function exclusivaNoAr(o: any, agora = Date.now()): boolean {
   return true;
 }
 
+// 21/12 noite (Bruno: "a ideia era postar cupom da magalu quando aparecesse nos canais, e vincular o produto que é
+// permitido"; "quero os dois ajustes da natura e magalu funcionando"). Cupom da Magalu que chegou dos canais nas últimas
+// 6h, com valor e compra mínima de até R$ 150 (dezembro: SAUDADE30 = R$ 30 em R$ 99; os de R$ 100 em R$ 1.000 ficam de
+// fora), vira UM post de produto: produto de mãe permitido, vendido e entregue pela Magalu, com preço lido na loja nas
+// últimas 10h entre o mínimo do cupom e R$ 200. Sai na geral das Maternas furando a fila, com o código e o preço com o
+// cupom. Cada código sai 1 vez. Sem produto com leitura fresca, pede leitura e tenta no próximo minuto (até 6h).
+export const MAGALU_CUPOM_MIN_MAX = 150;
+const BASICO_MAGALU = /fralda|f[oó]rmula|len[cç]o|sab[aã]o|lava roupas|amaciante|mamadeira|pomada/i;
+export function regraCupomMagalu(t: string): { valor: number | null; pct: number | null; min: number } | null {
+  const s = (t || "").replace(/\s+/g, " ");
+  const v = s.match(/R\$\s*(\d+(?:[.,]\d+)?)\s*(?:OFF\s*)?(?:de desconto\s*)?(?:em|nas?|para)?\s*(?:compras?\s*)?(?:acima de|a partir de|em)\s*R\$\s*(\d+(?:[.,]\d+)?)/i);
+  if (v) return { valor: +v[1].replace(",", "."), pct: null, min: +v[2].replace(",", ".") };
+  const p = s.match(/(\d{1,2})\s*%\s*(?:OFF\s*)?(?:em|nas?)?\s*(?:compras?\s*)?(?:acima de|a partir de|em)\s*R\$\s*(\d+(?:[.,]\d+)?)/i);
+  if (p) return { valor: null, pct: +p[1], min: +p[2].replace(",", ".") };
+  return null;
+}
+
+type CupomMagalu = { code: string; valor: number | null; pct: number | null; min: number; em: string };
+async function magaluComCupom(db: DB, c: AutoCampaign): Promise<string> {
+  const { data: cups } = await db.from("offers").select("coupon_code, coupon_meta, title, extra_text, created_at")
+    .eq("kind", "cupom").eq("platform", "magalu").eq("perfil_id", c.perfil_id!)
+    .gte("created_at", new Date(Date.now() - 6 * 3600_000).toISOString()).order("created_at", { ascending: false }).limit(20);
+  const vistos = new Set<string>();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  for (const cp of (cups ?? []) as any[]) {
+    const meta = (cp.coupon_meta ?? {}) as { codes?: string[]; regra?: string };
+    const textos = `${cp.title ?? ""}\n${meta.regra ?? ""}\n${cp.extra_text ?? ""}`;
+    const codes = [...new Set([cp.coupon_code, ...(meta.codes ?? [])].filter(Boolean).map((x: string) => x.toUpperCase()))];
+    for (const code of codes) {
+      if (vistos.has(code)) continue;
+      vistos.add(code);
+      // regra da linha do código (o canal às vezes junta "R$100 em R$1000 - INFLU100 / R$200 em R$2000 - INFLU200")
+      const linha = textos.split(/\n|\s\/\s/).find((l) => l.toUpperCase().includes(code)) ?? textos;
+      const r = regraCupomMagalu(linha) ?? regraCupomMagalu(textos);
+      if (!r || r.min > MAGALU_CUPOM_MIN_MAX || r.min < 10) continue;
+      const { count: usado } = await db.from("offers").select("id", { count: "exact", head: true }).eq("promo_meta->cupom_magalu->>code", code);
+      if (usado) continue;
+      const { data: prods } = await db.from("offers").select("id, title, url, affiliate_url, price_current, extra_text, promo_meta, platform, kind, source")
+        .eq("perfil_id", c.perfil_id!).eq("status", "draft").eq("kind", "produto").eq("platform", "magalu")
+        .not("image_url", "is", null).not("affiliate_url", "is", null)
+        .gte("created_at", new Date(Date.now() - 30 * 86400_000).toISOString()).limit(500);
+      const bloq = await carregarBloqueios(db);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const cand = ((prods ?? []) as any[]).filter((o) => {
+        const seller = (String(o.url ?? "").match(/[?&]seller_id=([^&#]+)/) || [])[1];
+        return (!seller || seller === "magazineluiza") && !foraDoPerfil(c.perfil_id, o.title) && !motivoBloqueio(bloq, c.perfil_id, o)
+          && (o.price_current ?? 0) >= r.min * 0.9 && (o.price_current ?? 0) <= 220;
+      });
+      if (!cand.length) continue;
+      const skus = cand.map((o) => caminhoDaUrl(o.url ?? "")?.sku).filter(Boolean) as string[];
+      const { data: lidas } = await db.from("magalu_produtos").select("sku, preco, disponivel")
+        .in("sku", skus).eq("status", "ok").gte("lido_em", new Date(Date.now() - 10 * 3600_000).toISOString());
+      const ok = new Map<string, number>();
+      for (const l of (lidas ?? []) as { sku: string; preco: number | null; disponivel: boolean | null }[])
+        if (l.disponivel !== false && l.preco && l.preco >= r.min && l.preco <= 200) ok.set(l.sku, l.preco);
+      const comLeitura = cand.map((o) => ({ o, preco: ok.get(caminhoDaUrl(o.url ?? "")?.sku ?? "") })).filter((x) => x.preco)
+        // básico da mãe primeiro (era o que a equipe postava na Magalu: fralda, fórmula, lenço, sabão), depois o mais perto do mínimo
+        .sort((a, b) => (Number(!BASICO_MAGALU.test(a.o.title ?? "")) - Number(!BASICO_MAGALU.test(b.o.title ?? ""))) || (a.preco as number) - (b.preco as number));
+      if (!comLeitura.length) {
+        for (const o of cand.slice(0, 10)) { const cm = caminhoDaUrl(o.url ?? ""); if (cm) await pedirLeituraMagalu(db, cm.sku, cm.caminho); }
+        return "esperando leitura";
+      }
+      const { o, preco } = comLeitura[0];
+      const cupom: CupomMagalu = { code, valor: r.valor, pct: r.pct, min: r.min, em: cp.created_at };
+      await db.from("offers").update({ price_current: preco, promo_meta: { ...(o.promo_meta ?? {}), cupom_magalu: cupom } }).eq("id", o.id);
+      const { data: primeiro } = await db.from("publication_queue").select("position")
+        .in("status", ["pending", "publishing"]).order("position", { ascending: true }).limit(1).maybeSingle();
+      const { error } = await db.from("publication_queue").insert({ offer_id: o.id, campaign_ids: [c.id], position: ((primeiro?.position ?? 1) as number) - 1, status: "pending", created_by: null });
+      if (error) return "erro";
+      await db.from("offers").update({ status: "queued" }).eq("id", o.id);
+      return "ok";
+    }
+  }
+  return "sem cupom";
+}
+
 async function furarComExclusiva(db: DB, c: AutoCampaign, dayStart: string): Promise<string> {
   const { data: hoje } = await db
     .from("publication_queue")
@@ -761,6 +840,11 @@ export async function autoEnqueueAll(db: DB): Promise<AutoEnqueueResult> {
           }
         }
       }
+    }
+
+    // 21/12 noite: Magalu na geral só assim, cupom dos canais ligado a um produto permitido (magaluComCupom)
+    if (cat0 === "geral" && c.perfil_id === PERFIL_MATERNAS && MAGALU_SO_CUPOM && today + pending < c.auto_daily_cap) {
+      if ((await magaluComCupom(db, c)) === "ok") { result.enqueued++; result.skipped.push({ campaign: c.name, reason: "cupom Magalu com produto furou a fila" }); }
     }
 
     // 21/12 noite (Bruno: "a oferta montada vindo do promocaozinha era para já estar pronta"; aprovada em 21/12 com

@@ -106,6 +106,21 @@ export function codigoNatura(meta: { codes?: string[]; regra?: string } | null |
  * o robô, em 8%. Cupom Natura vale pra loja inteira da consultoria: pega o mais novo capturado nos últimos 5 dias.
  */
 export async function cupomNatura(db: SupabaseClient): Promise<string | null> {
+  return (await cupomNaturaInfo(db))?.code ?? null;
+}
+
+/** 21/12 noite: % do cupom lido da linha dele ("ganhe 15% OFF: DEZEMBRO"), pro post mostrar o preço já com o cupom
+ *  (os canais mostram 15% a menos). Sem % na linha, null (o post sai só com o código). */
+export function pctCupomNatura(regra: string | null | undefined, code: string): number | null {
+  for (const l of (regra || "").split("\n")) {
+    if (!l.toUpperCase().includes(code.toUpperCase())) continue;
+    const m = l.match(/(\d{1,2})\s*%/);
+    if (m && +m[1] >= 5 && +m[1] <= 40) return +m[1];
+  }
+  return null;
+}
+
+export async function cupomNaturaInfo(db: SupabaseClient): Promise<{ code: string; pct: number | null } | null> {
   const since = new Date(Date.now() - 5 * 24 * 3600_000).toISOString();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data } = await (db as any)
@@ -119,7 +134,7 @@ export async function cupomNatura(db: SupabaseClient): Promise<string | null> {
     if (fim && fim < Date.now()) continue;
     if (!fim && /MADRUGADA/i.test(`${o.coupon_code ?? ""} ${(o.coupon_meta?.codes ?? []).join(" ")}`) && Date.now() - new Date(o.created_at ?? 0).getTime() > 16 * 3600_000) continue;
     const c = codigoNatura(o.coupon_meta, o.coupon_code);
-    if (c) return c;
+    if (c) return { code: c, pct: pctCupomNatura(o.coupon_meta?.regra, c) };
   }
   return null;
 }
