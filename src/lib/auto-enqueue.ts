@@ -260,6 +260,19 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
   const tiposCaro = new Map<string, number>();
   feitos.filter((o) => ehMlCaro(o as Cand)).forEach((o) => { const k = tipoCaro(o.title); tiposCaro.set(k, (tiposCaro.get(k) ?? 0) + 1); });
   const caroVaria = (x: Cand) => (tiposCaro.get(tipoCaro(x.title)) ?? 0) < 2;
+  // 21/12 noite (Bruno: "todos os produtos do Mercado Livre... sendo mais caros, sendo que na equipe nenhum é nesse valor";
+  // "ajusta ML"): a equipe (abr, mai, jun, ago, dia útil) postava no ML 3,8 por dia acima de R$ 200, 1 acima de R$ 500 e
+  // 0,5 acima de R$ 700; a simulação de 22/12 tinha 7, 4 e 3 (um de R$ 1.287), dois na mesma hora. Na geral das Maternas:
+  // ML até R$ 700, no máx. 4 acima de R$ 200 e 1 acima de R$ 500 por dia, e 1 acima de R$ 200 por hora.
+  const precoMl = (o: { platform?: string | null; kind?: string | null; price_current?: number | null }) => (o.platform === "ml" && o.kind !== "cupom" ? o.price_current ?? 0 : 0);
+  let mlAcima200 = feitos.filter((o) => precoMl(o) > 200).length;
+  let mlAcima500 = feitos.filter((o) => precoMl(o) > 500).length;
+  let mlCaroHora = 0;
+  if (rotina) {
+    const h0 = inicioDaHora();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    for (const r of (hoje ?? []) as any[]) if (r.offer && precoMl(r.offer) > 200 && (r.status === "pending" || r.status === "publishing" || (r.status === "published" && r.published_at >= h0))) mlCaroHora++;
+  }
   let nMlBasico = feitos.filter((o) => ehMlBasico(o as Cand)).length;
   let fraldas = feitos.filter((o) => isFralda(o.title)).length;
   let amazons = feitos.filter((o) => o.platform === "amazon").length;
@@ -410,6 +423,10 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
     // 25/Nov (Bruno: "aplica a correção em tudo"): regra única do perfil, igual nos grupos e canais (regras-perfil.ts)
     if (o.kind !== "cupom" && foraDoPerfil(c.perfil_id, tt)) return false;
     if (ehMlCaro(o) && !caroVaria(o)) return false;
+    if (maternas && (c.categoria ?? "geral") === "geral" && precoMl(o) > 200) {
+      const p = precoMl(o);
+      if (p > 700 || mlAcima200 >= 4 || (p > 500 && mlAcima500 >= 1) || (rotina && mlCaroHora >= 1)) return false;
+    }
     // 21/12 noite: oferta montada do Promoçãozinha vale até 15 min depois de sair lá (depois o estoque/condição some)
     // 21/12 noite: Natura do Telegram sai com o preço e o cupom da loja de outra consultora (não confere na nossa);
     // a Natura da geral vem do coletor da loja da Day (preço lido na nossa loja)
@@ -567,6 +584,7 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
     { const g = grupoLoja(o); nLoja.set(g, (nLoja.get(g) ?? 0) + 1); }
     if (rotina) { const l = lojaRotina(o); naHora.set(l, (naHora.get(l) ?? 0) + 1); }
     total++; if (isFralda(o.title)) fraldas++; if (o.platform === "amazon") amazons++; if (o.platform === "ml") mls++; if (o.platform === "shopee") shopees++; if (o.platform === "magalu") magalus++;
+    if (precoMl(o) > 200) { mlAcima200++; mlCaroHora++; if (precoMl(o) > 500) mlAcima500++; }
     if (ehMlCaro(o)) { nMlCaro++; const k = tipoCaro(o.title); tiposCaro.set(k, (tiposCaro.get(k) ?? 0) + 1); }
     if (ehMlBasico(o)) nMlBasico++;
     if (o.geek) nGeek++;
