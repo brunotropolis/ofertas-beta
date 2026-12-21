@@ -78,26 +78,15 @@ async function segredoIngest() {
 
 async function main() {
   console.log(`==== ${new Date().toISOString()} cupons ML ${TESTE ? "(teste)" : ""}`);
-  const args = [`--remote-debugging-port=${PORT}`, `--user-data-dir=${PROFILE}`, "--no-first-run", "--no-default-browser-check",
-    "--window-size=1300,950", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-background-timer-throttling"];
-  if (!VISIVEL) args.push("--window-position=-2400,-2400");
-  args.push("about:blank");
-  const child = spawn(CHROME, args, { detached: false, stdio: "ignore" });
-  await waitPort(PORT, 25000);
-  const browser = await puppeteer.connect({ browserURL: `http://127.0.0.1:${PORT}`, defaultViewport: null, protocolTimeout: 120000 });
+  // 21/12 (Bruno: "pesquise uma forma da gente resolver"): o perfil próprio + cookie caía no captcha de risco desde 08/12.
+  // Usa o Chrome real dedicado do coletor de produtos do ML (porta 9225, logado na conta do Manual, roda a cada 30 min
+  // sem captcha); testado 21/12 21h40: 30 cupons na página 1.
+  const { abrirChrome } = require("D:/CLAUDE/motor-conteudo/atualizador-links/lib.cjs");
+  const { browser, fechar } = await abrirChrome(VISIVEL);
   const brutos = [];
   try {
     const page = (await browser.pages())[0] || await browser.newPage();
     await page.bringToFront();
-    // 21/12 (Bruno: "não temos a extensão do chrome?"): o cookie do cofre caiu em 08/12; usa a sessão da conta do Manual
-    // que a extensão guarda no painel (mesma do coletor_ml.cjs desde 10/12). Cofre só se o painel não tiver sessão.
-    let sessao = "";
-    try { const s = await (await fetch("https://app.buscadorgeek.com.br/api/extensao/sessao?perfil=ofertas-maternas&loja=ml", { headers: { "x-extensao-secret": env.EXTENSAO_SECRET } })).json(); sessao = String(s.cookie || ""); } catch (e) { /* cai no cofre */ }
-    console.log(`  sessão: ${sessao ? "painel (extensão)" : "cofre"}`);
-    const cookies = (sessao || env.ML_COOKIE_MATERNA).split(";").map((s) => s.trim()).filter(Boolean).map((pair) => {
-      const i = pair.indexOf("="); return { name: pair.slice(0, i), value: pair.slice(i + 1), domain: ".mercadolivre.com.br", path: "/" };
-    });
-    await page.setCookie(...cookies);
     for (let pg = 1; pg <= PAGINAS; pg++) {
       if (pg > 1) await sleep(4000 + Math.random() * 4000);
       await page.goto(`https://www.mercadolivre.com.br/cupons/filter?all=true${pg > 1 ? `&page=${pg}` : ""}`, { waitUntil: "domcontentloaded", timeout: 45000 }).catch(() => {});
@@ -115,8 +104,7 @@ async function main() {
       brutos.push(...lista);
     }
   } finally {
-    try { browser.disconnect(); } catch (e) { /* ok */ }
-    try { execSync(`taskkill /F /T /PID ${child.pid}`, { stdio: "ignore" }); } catch (e) { /* ok */ }
+    await fechar();
   }
 
   if (!brutos.length) {
