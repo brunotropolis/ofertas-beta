@@ -117,7 +117,45 @@ function nicheOk(text, kw) {
 
 // 21/12: em post de PRODUTO, só vale o que o post chama de cupom (rotulado = true). A palavra solta em caixa alta
 // ("BAIXOUUU", "PRECINHO!") virava "Utilize o cupom: BAIXOUUU" nos grupos da Mãe e do Lar.
+// 21/12 noite (revisão): o filtro de 21/12 ainda aceitava qualquer palavra numa linha com "cupom"/🏷 (PRECINHO, APLIQUE,
+// SELECIONE, FRALDA, PAMPERS, NATURA, PROGRESSIVO). Agora, em post de produto, só vale o que vem DEPOIS do rótulo:
+// "cupom: A - B ou C", "use o cupom X", "🎟 X" sozinho, "... + X". Testado em 123 mil posts de 11 canais: mantém
+// os códigos reais (VIDA, AMOR, NOITE, PRIMEIRAML, MELIMAIS7DO8, COPA20) e larga as palavras.
+const PALAVRA_NAO_CODIGO = new Set(("PRECINHO APLIQUE SELECIONE PROGRAME POUPE FRALDA FRALDAS PAMPERS HUGGIES CONFORT NATURA AMAZON SHOPEE MAGALU MERCADO LIVRE " +
+  "RELAMPAGO PROGRESSIVO DESCONTO DESCONTOS PRODUTO PRODUTOS PAGINA VALIDO VALIDA EXCLUSIVO EXCLUSIVA NOVO NOVA BARATISSIMO PROMOCAO PROMOCOES " +
+  "IMPERDIVEL IMPERDIVEIS SUPERPRECO OFERTAZERA PRESENTE PRESENTES MAQUIAGEM USE USAR UTILIZE RESGATE ATIVE APLICAR ABAIXO ACIMA COMPRA COMPRAS " +
+  "PRIMEIRA ESGOTANDO LIMITADO LIMITADA CORRE CORRA URGENTE BAIXOU BAIXOUUU APENAS SOMENTE TELA PAGAMENTO CARRINHO CHECKOUT VOUCHER VOUCHERS " +
+  "LOJA LOJAS OFICIAL OFICIAIS SITE APP APLICATIVO TODO TODOS TODA TODAS PARA COM SEM MAIS MENOS ANTES DEPOIS HOJE AGORA AQUI LINK CODIGO CUPOM CUPONS OFERTA OFERTAS PROMO VOLTOU ESTA DISPONIVEL CUPONZAO CUPOMZAO COPIE COLE LIMITADO AINDA PARA 20OFFAMAZON").split(" "));
+const semAcento = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+function codigosRotulados(t) {
+  const codes = [];
+  const lines = t.split("\n").map((l) => l.trim()).filter(Boolean);
+  const ok = (c) => c && /[A-Z]/.test(c) && /^[A-Z0-9]{4,20}$/.test(c) && !/^\d+$/.test(c) && !PALAVRA_NAO_CODIGO.has(c)
+    && !/([AEIOU])\1{2,}/.test(c) && !/^B0[A-Z0-9]{8}$/.test(c) && !/^\d+(ML|GB|V|KG|G|L|W|UN|UNID)$/.test(c);
+  const add = (c) => { if (ok(c) && !STOP_CODES.has(c) && !codes.includes(c)) codes.push(c); };
+  // lista de códigos a partir de uma posição: "A - B - C", "A ou B", "A + B", "A, B", "A e B"
+  const lista = (resto) => {
+    const toks = resto.replace(/^[\s"'“”]+/, "").split(/\s*(?:-|–|\bou\b|\+|,|\be\b|\/)\s*/i);
+    for (const tk of toks) { const c = tk.trim().split(/\s+/)[0].replace(/["'“”.!]+$/g, ""); if (/^[A-Z0-9]{1,3}$/.test(c)) continue; if (!/^[A-Z0-9]{4,20}$/.test(c)) break; add(c); }
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const l = semAcento(lines[i]).replace(/\*/g, "");
+    if (!/cupo[mn]|codigo|🎟|🏷/i.test(l)) continue;
+    // 1) depois dos dois pontos numa linha que fala de cupom: "Use o cupom: A - B", "Cupom de R$ 20: X", "🎟 CUPOM: X"
+    const dp = l.match(/:\s*(.+)$/); if (dp) lista(dp[1]);
+    // 2) palavra logo depois de "cupom"/"código": "use o cupom COPA20", "cupom ACHADINHO + MELIMAIS7DO8"
+    for (const m of l.matchAll(/(?:cupo[mn]|codigo)\s+(?:de\s+desconto\s+)?(?=[A-Z0-9]{4,20}\b)(.+)$/gi)) lista(m[1]);
+    // 4) "🎟️ CODIGO" sozinho na linha, ou "... + CODIGO"
+    const so = l.replace(/^[^A-Za-z0-9]+/, "").trim().split(/\s+/); if (/^[^A-Za-z0-9]*(🎟|🏷)/u.test(l) && /^[A-Z0-9]{4,20}$/.test(so[0]) && (so.length === 1 || /^[-–]$/.test(so[1] || ""))) add(so[0]);
+    for (const m of l.matchAll(/\+\s*([A-Z0-9]{4,20})\b/g)) add(m[1]);
+    // 3) linha termina em ":" e o código vem sozinho na linha seguinte
+    if (/:\s*$/.test(l) && i + 1 < lines.length) lista(semAcento(lines[i + 1]).replace(/\*/g, "").trim());
+  }
+  return codes.slice(0, 6);
+}
+
 function extractCodes(t, rotulado) {
+  if (rotulado) return codigosRotulados(t);
   const codes = [];
   const ROTULO = /cupo[mn]|c[oó]digo|🎟|🏷/i;
   const lines = t.split("\n").map((l) => l.trim()).filter(Boolean);
@@ -161,8 +199,13 @@ function promoFlags(t) {
   if (/confira o desconto|tela de pagamento/i.test(t)) f.confira_pagamento = true;
   const v = t.match(/vendido por:?\s*([A-Za-zÀ-ú0-9 &.'-]{2,40}?)(?:\.|\n|$)/i);
   if (v && !/amazon|mercado livre|shopee/i.test(v[1])) f.vendido_por = v[1].trim();
-  const a = t.match(/adicione\s+(\d+)\s+ou mais/i);
-  if (a) f.adicione_n = +a[1];
+  // 21/12 noite: o Promoçãozinha escreve "Adicione 4 ou mais", "Adicione 4 unidades", "Adicione de 3 até 5",
+  // "Adicione 2, 4, 6..." (antes só o primeiro formato era lido)
+  const a = t.match(/adicione\s+(?:de\s+)?(\d+)(?:\s*(?:at[eé]|a)\s*(\d+))?/i);
+  if (a && +a[1] > 1) { f.adicione_n = +a[1]; if (a[2]) f.adicione_max = +a[2]; }
+  const cv = t.match(/(?:destaque|marque|ative|selecione)\s+o\s+cupom\s+de\s+(R\$\s*[\d.,]+|\d+\s*%)/i);
+  if (cv) f.cupom_valor = cv[1].replace(/\s+/g, " ");
+  if (/R\$\s*[\d.,]+\s*cada/i.test(t)) f.preco_cada = true;
   return f;
 }
 
@@ -344,7 +387,7 @@ async function productLink(ctx, links) {
 async function couponLink(ctx, p) {
   const t = norm(p.text);
   const plats = p.links.map(platformOf).filter(Boolean);
-  let loja = /shopee/.test(t) ? "shopee" : /mercado ?livre|\bml\b/.test(t) ? "ml" : /amazon/.test(t) ? "amazon" : /magalu|magazine ?luiza/.test(t) ? "magalu" : /natura|mlmadrugada/.test(t) ? "natura" : /\bavon\b/.test(t) ? "avon" : null;
+  let loja = /shopee/.test(t) ? "shopee" : /mercado ?livre|(?<![\d,.]\s?)\bml\b(?!\s*(de|\)))/.test(t) && !/amazon|natura|mlmadrugada|magalu|magazine ?luiza/.test(t) ? "ml" : /amazon/.test(t) ? "amazon" : /magalu|magazine ?luiza/.test(t) ? "magalu" : /natura|mlmadrugada/.test(t) ? "natura" : /\bavon\b/.test(t) ? "avon" : null;
   if (!loja) {
     for (const l of p.links) { const r = await resolve(ctx, l); const pl = platformOf(r.url); if (pl && pl !== "short") { loja = pl; break; } }
   }
@@ -432,7 +475,12 @@ async function processarPosts(ctx, res, fresh, origem) {
         // Agora: preço da loja até 3% acima = ok; acima disso o post sai COM O PREÇO DA LOJA (cupom do canal, se
         // tiver código, vai junto como economia extra). Loja muito acima (25%, ou 60% com código de cupom) = descarta.
         const comCupomEscrito = comCondicao && codes.length > 0;
-        if (cur && precoLoja && precoLoja > cur * (comCupomEscrito ? 1.6 : 1.25) + 1) { res.suspeito = (res.suspeito || 0) + 1; (res.suspeitos = res.suspeitos || []).push(`preço não bate: ${origem.canal}/${p.id} post R${cur} x loja R${precoLoja}`); continue; }
+        // 21/12 noite (Bruno: "oferta montada vindo do promocaozinha era para já estar pronta"): oferta montada da
+        // Amazon no Promoçãozinha (quantidade, Programe e Poupe, cupom de valor). O preço do post é o final da
+        // condição (ex.: 4 unidades) e a página mostra o de 1 unidade cheio: folga de 1.6 e fica o preço do canal.
+        const pf0 = promoFlags(p.text);
+        const montada = origem.canal === "@promocaozinha" && !!link.amazon && !!(pf0.adicione_n || pf0.cupom_valor);
+        if (cur && precoLoja && precoLoja > cur * (comCupomEscrito || montada ? 1.6 : 1.25) + 1) { res.suspeito = (res.suspeito || 0) + 1; (res.suspeitos = res.suspeitos || []).push(`preço não bate: ${origem.canal}/${p.id} post R${cur} x loja R${precoLoja}`); continue; }
         if (precoLoja && !link.amazon && (!cur || precoLoja > cur * 1.03 || precoLoja < cur)) {
           res.preco_corrigido = (res.preco_corrigido || 0) + 1;
           cur = precoLoja;
@@ -441,9 +489,11 @@ async function processarPosts(ctx, res, fresh, origem) {
         const promo = { ...promoFlags(p.text) };
         if (link.amazon) {
           // preço que vale é o do anúncio agora (o canal costuma já descontar o programe e poupe)
-          if (link.amazon.price) { cur = link.amazon.price; orig = link.amazon.original && link.amazon.original > cur ? link.amazon.original : null; }
+          if (montada) { orig = link.amazon.price && cur && link.amazon.price > cur * 1.02 ? link.amazon.price : orig; }
+          else if (link.amazon.price) { cur = link.amazon.price; orig = link.amazon.original && link.amazon.original > cur ? link.amazon.original : null; }
           for (const [k, v] of Object.entries(link.amazon.promo)) if (v !== undefined) promo[k] = v;
           promo.checked_at = new Date().toISOString();
+          if (montada) promo.montada = { canal: "promocaozinha", em: new Date().toISOString() };
         }
         // lista de "mais vendidos" (iPhone, PS5, livro do momento) não é promoção: item de lista só entra com desconto
         if (p.item && !(orig && cur && orig > cur * 1.05) && !/%\s*off|cupom|desconto/i.test(p.text)) { res.sem_desconto = (res.sem_desconto || 0) + 1; continue; }

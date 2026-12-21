@@ -20,7 +20,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { escolherPorCategoria, type Categoria } from "@/lib/auto-categorias";
 import { tetoDoDia } from "@/lib/fim-de-semana";
-import { usaRotina, lojaRotina, lojasAtrasadas, inicioDaHora, totalDoDia, janelaRotina, MAGALU_SO_CUPOM, type LojaRotina } from "@/lib/rotina";
+import { usaRotina, lojaRotina, lojasAtrasadas, inicioDaHora, totalDoDia, janelaRotina, horaBrt, gradeProx, MAGALU_SO_CUPOM, type LojaRotina } from "@/lib/rotina";
 import { comPlantao, emPausaPlantao, plantaoHoje } from "@/lib/plantao";
 import { caminhoDaUrl, pedirLeituraMagalu } from "@/lib/magalu";
 import { foraDoPerfil, MARCA_BOA, EQUIP, ALIMENTA, CASA, BELEZA, catDe } from "@/lib/regras-perfil";
@@ -149,6 +149,7 @@ const META_MAGALU = 0.06; // 16/12: equipe postava 6% de Magalu no grupo #1 (2,9
 const PERFIL_LAR = "9b2a012e-4d44-41b3-8f1c-896c55c57d18";
 // 08/Dez (Garimpeira, Bruno: "faz isso"): Lar 30% > 10% (concorrentes quase não postam Magalu em casa: 49 de 5.800)
 const metaMagalu = (perfil: string | null) => (perfil === PERFIL_LAR ? 0.10 : META_MAGALU);
+const MONTADA_MS = 15 * 60_000; // 21/12: oferta montada do Promoçãozinha só sai até 15 min depois do post dele
 const CANAL_REF = "@promocaozinha"; // canal do Telegram mais parecido com o grupo real
 const CANAL_FRESCO_MS = 6 * 3600_000; // item do canal vale se chegou nas últimas 6h (canal parado → cai nos coletores)
 const isFralda = (t: string | null) => /\bfralda/i.test(t || "");
@@ -240,6 +241,11 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
     for (const r of (hoje ?? []) as any[]) if (r.offer && (r.status === "pending" || r.status === "publishing" || (r.status === "published" && r.published_at >= h0))) {
       const l = lojaRotina(r.offer); naHora.set(l, (naHora.get(l) ?? 0) + 1);
     }
+    // 21/12 revisão: o que sobrou na fila de ontem sai primeiro hoje e também conta na hora
+    const { data: velhos } = await db.from("publication_queue").select("offer:offers(platform, url, affiliate_url)")
+      .is("created_by", null).contains("campaign_ids", [c.id]).in("status", ["pending", "publishing"]).lt("created_at", dayStart).limit(50);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    for (const r of (velhos ?? []) as any[]) if (r.offer) { const l = lojaRotina(r.offer); naHora.set(l, (naHora.get(l) ?? 0) + 1); }
   }
   let lojaFiltro: LojaRotina | null = null;
   const daLoja = (o: Cand) => !lojaFiltro || lojaRotina(o) === lojaFiltro;
@@ -397,6 +403,9 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
     if (c.perfil_id === PERFIL_GEEK && BRINQUEDO_GEEK.test(tt)) return false;
     // 25/Nov (Bruno: "aplica a correção em tudo"): regra única do perfil, igual nos grupos e canais (regras-perfil.ts)
     if (o.kind !== "cupom" && foraDoPerfil(c.perfil_id, tt)) return false;
+    // 21/12 noite: oferta montada do Promoçãozinha vale até 15 min depois de sair lá (depois o estoque/condição some)
+    const mont = (o.promo_meta as { montada?: { em?: string } } | null)?.montada;
+    if (mont?.em && Date.now() - new Date(mont.em).getTime() > MONTADA_MS) return false;
     // 26/Nov (Bruno): lista de bloqueio do painel + nada de venda internacional
     if (o.kind !== "cupom" && motivoBloqueio(bloqueios, c.perfil_id, o)) return false;
     // 21/12 rotina: o teto de fralda conta sobre o dia planejado (a equipe concentrava fralda às 8h: 69% dos posts da hora,
@@ -409,7 +418,8 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
       if (foraDasRegras(R, o)) return false; // palavras proibidas, lojas permitidas, só marcas boas
       const cat = categoriaDe(R, o);
       if (R.so_categorias && !cat) return false;
-      if (cat?.teto != null && (nCat.get(cat.nome) ?? 0) / t >= cat.teto / 100) return false;
+      // 21/12 revisão: na rotina o teto da categoria conta sobre o dia planejado (como o de fralda)
+      if (cat?.teto != null && (nCat.get(cat.nome) ?? 0) / (rotina ? Math.max(t, totalDoDia()) : t) >= cat.teto / 100) return false;
       const preco = o.price_current ?? 0, marca = temMarca(R, tt);
       if (R.sem_marca_abaixo_de != null && preco < R.sem_marca_abaixo_de && !marca) return false;
       if (o.platform === "shopee") {
@@ -438,7 +448,8 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
   const skuMagalu = (o: Cand) => caminhoDaUrl(o.url ?? "")?.sku ?? null;
   const magaluFresca = new Set<string>();
   const candMagalu = [...poolCanal, ...poolCol].filter((o) => o.platform === "magalu");
-  if (candMagalu.length) {
+  // 21/12 revisão: Magalu fora da geral na rotina, então não pede leitura (eram até 40 a cada 5 min no Chrome)
+  if (candMagalu.length && !(rotina && MAGALU_SO_CUPOM)) {
     const skus = [...new Set(candMagalu.map(skuMagalu).filter(Boolean))] as string[];
     const { data: lidas } = await db.from("magalu_produtos").select("sku, disponivel")
       .in("sku", skus.slice(0, 300)).eq("status", "ok").gte("lido_em", new Date(Date.now() - 10 * 3600_000).toISOString());
@@ -461,7 +472,8 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
   for (let k = 0; k < n; k++) {
     const t = Math.max(total, 1);
     let o: Cand | null = null;
-    if (nCupons / t < metaCupom) {
+    // 21/12 revisão: às 8h a rotina não abre com aviso de cupom (a equipe abria o dia com fralda da Amazon)
+    if (nCupons / t < metaCupom && !(rotina && horaBrt() === 8)) {
       const atrasadas = rotina ? lojasAtrasadas(naHora) : null;
       const i = poolCupom.findIndex((x) => (x.title == null || !jaFoi(x)) && (!atrasadas || atrasadas.includes(lojaRotina(x) as LojaRotina)));
       if (i >= 0) { o = poolCupom.splice(i, 1)[0]; nCupons++; }
@@ -525,8 +537,14 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
       return o;
     };
     if (!o && rotina) {
-      for (const l of lojasAtrasadas(naHora)) { lojaFiltro = l; o = cadeia(); if (o) break; }
+      // 21/12 revisão: hora completa > a fila já se abastece pra próxima hora (antes caía no mix antigo e a sobra
+      // de ML/Natura entrava na hora seguinte, ex.: na hora da Shopee)
+      const atr = lojasAtrasadas(naHora);
+      const lojas = atr.length ? atr : (Object.entries(gradeProx()) as [LojaRotina, number][]).sort((a, b) => b[1] - a[1]).map(([l]) => l);
+      for (const l of lojas) { lojaFiltro = l; o = cadeia(); if (o) break; }
       lojaFiltro = null;
+      // sem estoque de nenhuma loja da hora: a vaga passa pra outra loja (só quando a hora ainda deve post)
+      if (!o && !atr.length) break;
     }
     if (!o) o = cadeia();
     if (!o) break;
@@ -741,6 +759,28 @@ export async function autoEnqueueAll(db: DB): Promise<AutoEnqueueResult> {
             result.enqueued++;
             result.skipped.push({ campaign: c.name, reason: "cupom fresco furou a fila" });
           }
+        }
+      }
+    }
+
+    // 21/12 noite (Bruno: "a oferta montada vindo do promocaozinha era para já estar pronta"; aprovada em 21/12 com
+    // o teste do PEST25): oferta montada da Amazon que o Promoçãozinha postou há até 15 min fura a fila na geral das
+    // Maternas (1 por vez). Conta como post da Amazon na grade da hora. Passou dos 15 min, não sai mais.
+    if (cat0 === "geral" && c.perfil_id === PERFIL_MATERNAS && today + pending < c.auto_daily_cap) {
+      const { data: mts } = await db.from("offers").select("id, title, promo_meta")
+        .eq("perfil_id", c.perfil_id).eq("status", "draft").eq("kind", "produto").eq("platform", "amazon")
+        .not("promo_meta->montada", "is", null).not("image_url", "is", null).not("affiliate_url", "is", null)
+        .gte("created_at", new Date(Date.now() - MONTADA_MS).toISOString()).order("created_at", { ascending: true }).limit(5);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const m = ((mts ?? []) as any[]).find((x) => !foraDoPerfil(c.perfil_id, x.title));
+      if (m) {
+        const { data: primeiro } = await db.from("publication_queue").select("position")
+          .in("status", ["pending", "publishing"]).order("position", { ascending: true }).limit(1).maybeSingle();
+        const { error } = await db.from("publication_queue").insert({ offer_id: m.id, campaign_ids: [c.id], position: ((primeiro?.position ?? 1) as number) - 1, status: "pending", created_by: null });
+        if (!error) {
+          await db.from("offers").update({ status: "queued" }).eq("id", m.id);
+          result.enqueued++;
+          result.skipped.push({ campaign: c.name, reason: "oferta montada furou a fila" });
         }
       }
     }

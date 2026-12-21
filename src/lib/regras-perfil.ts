@@ -84,6 +84,8 @@ export function foraDoPerfil(perfilId: string | null | undefined, titulo: string
   switch (perfilId) {
     case PERFIL.maternas: {
       if (CRIANCA_MAIOR.test(t) && !/\b(0|1|2|3) ?(a|\+|meses)/i.test(t)) return "brinquedo de criança maior";
+      // 21/12 (revisão da Garimpeira, simulação de 22/12): passavam por "baby"/"talher"/"infantil" no título
+      if (/baby ?look|baby ?doll|faqueiro|\bescolar\b|chaveiro|llavero|dry ?fit|\btreino\b|academia|fitness/i.test(t)) return "fora do tema (adulto, escola, cozinha)";
       if (SINAL_BEBE.test(t)) return null;
       if (GADGET_MAE.test(t)) return null;
       if (ROUPA_ADULTO.test(t)) return "roupa de adulto";

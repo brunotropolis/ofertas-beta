@@ -112,7 +112,12 @@ export async function cupomNatura(db: SupabaseClient): Promise<string | null> {
     .from("offers").select("coupon_code, coupon_meta, created_at")
     .eq("kind", "cupom").eq("coupon_meta->>loja", "natura").gte("created_at", since)
     .order("created_at", { ascending: false }).limit(10);
-  for (const o of (data ?? []) as { coupon_code?: string | null; coupon_meta?: { codes?: string[]; regra?: string } | null }[]) {
+  for (const o of (data ?? []) as { coupon_code?: string | null; created_at?: string; coupon_meta?: { codes?: string[]; regra?: string; validade_fim?: string | null } | null }[]) {
+    // 21/12 noite (revisão): respeita a validade que o leitor grava (Oferta da Madrugada fecha às 10h do dia seguinte e
+    // ficava colada até 5 dias); MLMADRUGADA sem validade gravada vale 16h
+    const fim = o.coupon_meta?.validade_fim ? new Date(o.coupon_meta.validade_fim).getTime() : null;
+    if (fim && fim < Date.now()) continue;
+    if (!fim && /MADRUGADA/i.test(`${o.coupon_code ?? ""} ${(o.coupon_meta?.codes ?? []).join(" ")}`) && Date.now() - new Date(o.created_at ?? 0).getTime() > 16 * 3600_000) continue;
     const c = codigoNatura(o.coupon_meta, o.coupon_code);
     if (c) return c;
   }

@@ -27,6 +27,10 @@ export interface PromoMeta {
   programe_poupe?: boolean;
   confira_pagamento?: boolean;
   adicione_n?: number | null;
+  adicione_max?: number | null; // "Adicione de 3 até 5 unidades"
+  cupom_valor?: string | null; // "Destaque o cupom de R$ 3,30" (cupom de valor na página da Amazon)
+  preco_cada?: boolean; // o post do canal diz "R$ X cada" (preço da condição, por unidade)
+  montada?: { canal?: string; em?: string } | null; // 21/12: oferta montada do Promoçãozinha (sai em até 15 min)
   // coletores ML/Shopee (gatilhos de compra do próprio anúncio)
   rating?: number | null; // 4.9
   vendidos?: string | null; // "+100mil" / "+800"
@@ -133,7 +137,8 @@ function instructionLines(offer: CaptionOffer): string[] {
   if (p.programe_poupe) out.push(`✔️Selecione a opção "programe e poupe"`);
   if (p.cupom_anuncio) out.push(`✔️Ative o cupom de ${p.cupom_anuncio.replace(/\s*com cupom/i, "")} no anúncio`);
   if (p.vendido_por) out.push(`✔️Selecione item vendido por ${p.vendido_por}.`);
-  if (p.adicione_n && p.adicione_n > 1) out.push(`✔️Adicione ${p.adicione_n} ou mais unidades`);
+  if (p.cupom_valor) out.push(`✔️Marque o cupom de ${p.cupom_valor} na página do produto`);
+  if (p.adicione_n && p.adicione_n > 1) out.push(p.adicione_max ? `✔️Adicione de ${p.adicione_n} a ${p.adicione_max} unidades` : `✔️Adicione ${p.adicione_n} ou mais unidades`);
   if (p.programe_poupe || p.confira_pagamento) out.push(`✔️Confira o desconto na tela de pagamento`);
   return out;
 }
@@ -339,7 +344,7 @@ export function buildMaternityCaption(offer: CaptionOffer, creative: string | nu
 
   if (lj === "amazon") {
     const p: string[] = [];
-    if (a != null) p.push(`*Por: R$ ${num2(a)}*`);
+    if (a != null) p.push(`*Por: R$ ${num2(a)}${offer.promo_meta?.preco_cada ? " cada" : ""}*`);
     const u = unitLine(offer);
     if (u) p.push(u);
     parts.push(p.join("\n"));

@@ -56,14 +56,15 @@ async function waitPort(port, ms) {
   throw new Error("Chrome não abriu a porta de debug");
 }
 
+// 21/12: aviso pela Central de Avisos (regra geral); o envio direto pela Evolution dava HTTP 500 desde 08/12 e ninguém soube
 async function alerta(texto) {
   if (TESTE) return console.log("ALERTA (teste):", texto);
   try {
-    const r = await fetch(`${env.EVOLUTION_URL}/message/sendText/gestor-alertas`, {
-      method: "POST", headers: { apikey: env.EVOLUTION_GLOBAL_APIKEY, "content-type": "application/json" },
-      body: JSON.stringify({ number: "5541984302127", text: texto }),
+    const r = await fetch("https://avisos.brunotropolis.com.br/avisar", {
+      method: "POST", headers: { "x-avisos-secret": env.AVISOS_SECRET, "content-type": "application/json" },
+      body: JSON.stringify({ origem: "ofertas-maternas", chave: "ml-cupons-" + hojeBrt(), nivel: "resumo", texto: texto.replace(/ Me manda um cURL.*$/, "") }),
     });
-    console.log("alerta Evolution HTTP", r.status);
+    console.log("alerta Central de Avisos HTTP", r.status);
   } catch (e) { console.log("alerta falhou", e.message); }
 }
 

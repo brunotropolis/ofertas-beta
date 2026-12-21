@@ -7,7 +7,8 @@
 // Fim de semana da equipe: 28 posts, ~3 por hora das 9h às 17h, mais ML.
 // 18h às 20h é a parte nova: a equipe parava às 18h, mas 37% das compras da Shopee da época dela vieram de clique
 // depois das 18h, e os posts da noite do robô venderam igual ou melhor (ML 27% x 16%, Shopee 30% x 26%).
-// O envio do robô aguenta ~7 posts por hora, por isso 8h e 9h ficam em 7.
+// O envio do robô aguenta ~6 posts por hora (medido 18 e 21/12: 5 a 7, cada post vai pra ~198 grupos), por isso
+// nenhuma hora passa de 6 (revisão 21/12 noite: 8h e 9h eram 7 e não cabiam).
 //
 // Como funciona: a hora diz QUANTOS posts e de QUAL loja; as regras de sempre (auto-enqueue.ts: fralda, cupom,
 // campeão, teto de preço, categorias da campanha) escolhem o produto dentro da loja. Cupom fresco e oferta
@@ -26,11 +27,11 @@ export const PERFIL_MATERNAS_ROTINA = "8e8332fa-ebd8-41d5-948f-21bb6cd27a97";
 export type LojaRotina = "ml" | "amazon" | "shopee" | "magalu" | "natura";
 type Grade = Record<number, Partial<Record<LojaRotina, number>>>;
 
-// dia útil: 72 posts (ML 29, Amazon 30, Shopee 8, Natura 5). Magalu fora da grade (21/12, Bruno: "a ideia era postar
+// dia útil: 70 posts (ML 28, Amazon 29, Shopee 8, Natura 5). Magalu fora da grade (21/12, Bruno: "a ideia era postar
 // cupom da magalu quando aparecesse nos canais, e vincular o produto que é permitido"): as vagas dela foram pra Amazon.
 const UTIL: Grade = {
-  8: { amazon: 6, ml: 1 },
-  9: { ml: 5, amazon: 2 },
+  8: { amazon: 5, ml: 1 },
+  9: { ml: 4, amazon: 2 },
   10: { ml: 3, amazon: 3 },
   11: { ml: 3, amazon: 3 },
   12: { ml: 3, amazon: 3 },
@@ -69,10 +70,13 @@ export function usaRotina(c: { perfil_id?: string | null; categoria?: string | n
 export function gradeDaHora(h = brt().getUTCHours()): Partial<Record<LojaRotina, number>> {
   return (fimDeSemanaRotina() ? FDS : UTIL)[h] ?? {};
 }
+/** grade da próxima hora (a fila de 2 se abastece pra ela quando a hora atual já está completa) */
+export const gradeProx = () => gradeDaHora(brt().getUTCHours() + 1);
 export const alvoDaHora = (h?: number) => Object.values(gradeDaHora(h)).reduce((a, b) => a + (b ?? 0), 0);
 export const totalDoDia = () => Object.keys(fimDeSemanaRotina() ? FDS : UTIL).reduce((a, h) => a + alvoDaHora(+h), 0);
 export const janelaRotina = () => { const hs = Object.keys(fimDeSemanaRotina() ? FDS : UTIL).map(Number); return { ini: Math.min(...hs), fim: Math.max(...hs) + 1 }; };
 /** início da hora atual (BRT) em ISO UTC */
+export const horaBrt = () => brt().getUTCHours();
 export function inicioDaHora(): string {
   const d = brt(); d.setUTCMinutes(0, 0, 0); return new Date(d.getTime() + 3 * 3600_000).toISOString();
 }
@@ -86,8 +90,8 @@ export function lojaRotina(o: { platform?: string | null; url?: string | null; a
   return p === "ml" || p === "amazon" || p === "shopee" || p === "magalu" ? p : "outra";
 }
 /** lojas atrasadas na hora, da mais atrasada pra menos */
-export function lojasAtrasadas(feitosNaHora: Map<string, number>): LojaRotina[] {
-  return (Object.entries(gradeDaHora()) as [LojaRotina, number][])
+export function lojasAtrasadas(feitosNaHora: Map<string, number>, h?: number): LojaRotina[] {
+  return (Object.entries(gradeDaHora(h)) as [LojaRotina, number][])
     .map(([l, n]) => [l, n - (feitosNaHora.get(l) ?? 0)] as [LojaRotina, number])
     .filter(([, d]) => d > 0).sort((a, b) => b[1] - a[1]).map(([l]) => l);
 }

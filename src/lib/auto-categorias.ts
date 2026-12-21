@@ -140,8 +140,13 @@ const PALAVRAS = new Set(["UNICOS", "CUPONS", "OFERTA", "OFERTAS", "CORREE", "VO
  * Tira "códigos" que são palavra da frase do canal ("ÚNICOS QUE AINDA TEM" → NICOS, AINDA; "CORREEEE", "LIBERADO").
  * Com número (40OFF1910) vale; só letras precisa de 6+ letras, não ser palavra comum e não terminar em letra repetida (OBAAA).
  */
+// 21/12: código que já esgotou e voltava pelos canais (20OFFAMAZON esgotou em 10/10 e saiu 27x no grupo #1)
+export const CODIGO_MORTO = new Set(["20OFFAMAZON"]);
+// 21/12 noite (revisão): palavras de 9+ letras ou com pedaço de código que passavam como código em anúncio de cupom
+const PALAVRA_SOLTA_2 = new Set(["SELECIONE", "RELAMPAGO", "BARATISSIMO", "PROMOCOES", "IMPERDIVEIS", "SUPERPRECO", "OFERTAZERA", "PRESENTES", "MAQUIAGEM", "PROGRESSIVO", "PRECINHO", "PROGRAME"]);
 export function codigoValido(c: string): boolean {
   const s = (c || "").toUpperCase();
+  if (CODIGO_MORTO.has(s) || PALAVRA_SOLTA_2.has(s)) return false;
   if (!/^[A-Z0-9]{4,20}$/.test(s)) return false;
   if (/(.)\1{2,}/.test(s)) return false; // CORREEEE, UHUUU
   if (/\d/.test(s)) return true;

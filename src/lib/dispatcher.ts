@@ -19,6 +19,7 @@ import { conferirPrecoAntesDePostar } from "@/lib/conferir-preco";
 import { CONFERIR_LINK_LIGADO, conferirLink } from "@/lib/conferir-link";
 import { filtroGoogle } from "@/lib/filtro-google";
 import { carregarBloqueios, motivoBloqueio } from "@/lib/bloqueados";
+import { CODIGO_MORTO } from "@/lib/auto-categorias";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildCouponCaption, buildMaternityCaption, isFralda, type PromoMeta } from "@/lib/caption";
 import { loadCuponsDoDia, melhorCupom, cupomNatura } from "@/lib/cupom-do-dia";
@@ -505,10 +506,10 @@ async function campaignIsDue(db: DB, campaign: Campaign): Promise<boolean> {
   // (ex.: 6 na hora = 1 a cada 10 min), com no mínimo 2 min entre um envio e outro
   if (usaRotina(campaign)) {
     if (elapsedMin < 2) return false;
-    const { data: env } = await db.from("publication_log").select("queue_id")
-      .eq("campaign_id", campaign.id).eq("status", "success").gte("sent_at", inicioDaHora()).limit(500);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const saiu = new Set(((env ?? []) as any[]).map((r) => r.queue_id)).size;
+    // 21/12 revisão: contava no publication_log (1 linha por grupo, ~198 por post) com limit 500 = travava em 3 posts
+    const { count } = await db.from("publication_queue").select("id", { count: "exact", head: true })
+      .contains("campaign_ids", [campaign.id]).eq("status", "published").gte("published_at", inicioDaHora());
+    const saiu = count ?? 0;
     return saiu < devidoAteAgora();
   }
   // 22/Out: a operação manual concentrava posts das 8h às 11h (cupons especiais de manhã) →
@@ -642,6 +643,25 @@ export async function publishQueueItemForCampaign(
     const g = await filtroGoogle(db, o as unknown as Parameters<typeof filtroGoogle>[1]);
     if (!g.ok) throw new Error(`fora do mercado: ${g.motivo}`);
     if (g.acao === "tirou_de") console.log("[filtro-google]", o.id, g.motivo);
+  }
+  // 21/12 (Bruno: "se o cupom estiver vencido não sai o produto, pq ele só teria apelo se tivesse com o cupom"):
+  // produto que veio com cupom próprio. Não dá pra testar o cupom na loja, então vale a idade do código: do canal do
+  // Telegram até 6h, dos coletores até 24h; código esgotado conhecido (CODIGO_MORTO) nunca. Vencido = o produto não
+  // sai. Campeão (já vendeu sem depender do cupom) sai sem o código.
+  // 21/12 noite: oferta montada do Promoçãozinha que não saiu em 40 min não sai mais (condição/estoque some)
+  const montada = (o.promo_meta as { montada?: { em?: string } } | null)?.montada;
+  if (!aviso && montada?.em && Date.now() - new Date(montada.em).getTime() > 40 * 60_000) throw new Error("oferta montada vencida (mais de 40 min)");
+  if (!aviso && o.kind !== "cupom" && (o.coupon_code || o.coupon_meta?.codes?.length)) {
+    const oo = o as unknown as { created_at?: string; source?: string | null; campeao?: boolean | null };
+    const idadeH = (Date.now() - new Date(oo.created_at ?? 0).getTime()) / 3600_000;
+    const limiteH = oo.source === "telegram" ? 6 : 24;
+    const codigos = [o.coupon_code, ...(o.coupon_meta?.codes ?? [])].filter(Boolean).map((x) => String(x).toUpperCase());
+    const morto = codigos.some((x) => CODIGO_MORTO.has(x));
+    if (morto || idadeH > limiteH) {
+      if (!oo.campeao) throw new Error(`cupom vencido: ${morto ? "código esgotado" : `código de ${Math.round(idadeH)}h (limite ${limiteH}h)`}`);
+      o.coupon_code = null;
+      if (o.coupon_meta) o.coupon_meta = { ...o.coupon_meta, codes: [] };
+    }
   }
   if (!aviso && viaWaha && o.kind !== "cupom" && !o.coupon_code && !o.coupon_meta?.codes?.length) {
     const c = melhorCupom(await loadCuponsDoDia(db), o.platform, o.price_current, o.promo_meta);
