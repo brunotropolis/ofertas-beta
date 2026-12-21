@@ -53,6 +53,9 @@ export async function loadCuponsDoDia(db: SupabaseClient): Promise<CupomDia[]> {
   const out = new Map<string, CupomDia>();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   for (const o of (data ?? []) as any[]) {
+    // 21/12 (Garimpeira, Bruno: "se o cupom estiver vencido não sai"): código geral da Shopee só até 6h depois do canal.
+    // Medido em dezembro: 23 de 49 posts da Shopee levaram código de mais de 6h, quando a maioria já tinha sumido.
+    if (o.platform === "shopee" && Date.now() - new Date(o.created_at).getTime() > 6 * 3600_000) continue;
     const codes: string[] = o.coupon_meta?.codes?.length ? o.coupon_meta.codes : o.coupon_code ? [o.coupon_code] : [];
     const lines: string[] = String(o.coupon_meta?.regra || o.extra_text || "").split("\n").map((l: string) => l.trim()).filter(Boolean);
     codes.forEach((code, i) => {

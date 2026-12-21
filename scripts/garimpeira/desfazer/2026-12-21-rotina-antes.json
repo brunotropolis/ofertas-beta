@@ -1,0 +1,13 @@
+{
+ "quando": "2026-12-21",
+ "motivo": "rotina do dia ate 20h (src/lib/rotina.ts)",
+ "como_desfazer": "ROTINA_LIGADA=false em src/lib/rotina.ts + deploy; PATCH campaigns abaixo; campeoes shopee: PATCH offers?source_channel=eq.campeoes shopee {campeao:false}",
+ "campanha": {
+  "id": "c3fa658f-fb1d-4a65-a978-3576506e62a0",
+  "name": "OFERTAS MATERNAS",
+  "auto_window_start": 8,
+  "auto_window_end": 18,
+  "auto_daily_cap": 80,
+  "timer_minutes": 3
+ }
+}

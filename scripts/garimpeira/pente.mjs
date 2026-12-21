@@ -2,7 +2,7 @@
 // como estão sendo feitos os posts, quero que coordene as entregas... pente fino a cada 2h"). Só leitura.
 //   node scripts/sync_anuncios.mjs 1 "120363345689119695@g.us" "As Ofertas Maternas#1"   (antes, pra ter o texto)
 //   node scripts/garimpeira/pente.mjs [--horas 2]
-// Confere os posts das últimas N horas no grupo #1 contra o jeito da equipe (commit 891e414): horário 8h-18h, texto
+// Confere os posts das últimas N horas no grupo #1 contra o jeito da equipe (commit 891e414): horário 8h-21h (rotina de 21/12: até as 20h), texto
 // por loja, link certo de cada loja, produto (Amazon cara, repetido), barrados por motivo. Junto rodar checar.mjs.
 import { todos } from "./_db.mjs";
 const BRT = 108e5, agora = Date.now();
@@ -22,7 +22,7 @@ console.log("- lojas:", Object.entries(porLoja).map(([k, v]) => `${k} ${v} (${pc
 const probl = (p) => {
   const t = p.txt, r = [];
   const h = loc(p.t).getUTCHours() + loc(p.t).getUTCMinutes() / 60;
-  if (h < 8 || h >= 18.2) r.push(`fora do horário (${loc(p.t).toISOString().slice(11, 16)})`);
+  if (h < 8 || h >= 21.2) r.push(`fora do horário (${loc(p.t).toISOString().slice(11, 16)})`);
   if (/Cupons? podem encerrar|CUPO(M|NS) .*🟡/i.test(t)) return r; // post de cupom tem formato próprio
   if (/🟠 AMAZON|🟡 MERCADO LIVRE|🔴 SHOPEE|🔵 MAGALU|🟤 NATURA/.test(t)) r.push("linha colorida da loja (modelo antigo)");
   if (/(pode acabar a qualquer momento|Garanta agora antes|pode não estar disponível|some rápido|tempo limitado)/i.test(t)) r.push("aviso no fim (modelo antigo)");

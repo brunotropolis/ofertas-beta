@@ -20,6 +20,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { escolherPorCategoria, type Categoria } from "@/lib/auto-categorias";
 import { tetoDoDia } from "@/lib/fim-de-semana";
+import { usaRotina, lojaRotina, lojasAtrasadas, inicioDaHora, totalDoDia, janelaRotina, type LojaRotina } from "@/lib/rotina";
 import { comPlantao, emPausaPlantao, plantaoHoje } from "@/lib/plantao";
 import { caminhoDaUrl, pedirLeituraMagalu } from "@/lib/magalu";
 import { foraDoPerfil, MARCA_BOA, EQUIP, ALIMENTA, CASA, BELEZA, catDe } from "@/lib/regras-perfil";
@@ -225,11 +226,23 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
   // o que o automático já pôs hoje (publicado + na fila)
   const { data: hoje } = await db
     .from("publication_queue")
-    .select("offer:offers(title, platform, kind, source, url, affiliate_url, campeao, price_current, perfil_id)")
+    .select("status, published_at, offer:offers(title, platform, kind, source, url, affiliate_url, campeao, price_current, perfil_id)")
     .is("created_by", null)
     .contains("campaign_ids", [c.id])
     .gte("created_at", dayStart)
     .limit(500);
+  // 21/12 rotina do dia (lib/rotina.ts): o que já saiu ou está na fila NESTA hora, por loja
+  const rotina = usaRotina(c);
+  const naHora = new Map<string, number>();
+  if (rotina) {
+    const h0 = inicioDaHora();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    for (const r of (hoje ?? []) as any[]) if (r.offer && (r.status === "pending" || r.status === "publishing" || (r.status === "published" && r.published_at >= h0))) {
+      const l = lojaRotina(r.offer); naHora.set(l, (naHora.get(l) ?? 0) + 1);
+    }
+  }
+  let lojaFiltro: LojaRotina | null = null;
+  const daLoja = (o: Cand) => !lojaFiltro || lojaRotina(o) === lojaFiltro;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const feitos = ((hoje ?? []) as any[]).map((r) => r.offer).filter(Boolean) as { title: string | null; platform: string | null; kind?: string | null; source?: string | null; url?: string | null; affiliate_url?: string | null; campeao?: boolean; price_current?: number | null }[];
   let total = feitos.length;
@@ -341,6 +354,13 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
   if (!dupla) {
     const ids = await escolherPorCategoria(db, "cupons", c, n, dayStart);
     for (const id of ids) poolCupom.push({ id, kind: "cupom", title: null, platform: null, source: "telegram" });
+    // 21/12 rotina: a loja do aviso de cupom, pra ele sair só quando a loja dele está atrasada na hora
+    if (rotina && ids.length) {
+      const { data: lj } = await db.from("offers").select("id, platform, url, affiliate_url").in("id", ids);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const m = new Map(((lj ?? []) as any[]).map((x) => [x.id, x]));
+      for (const x of poolCupom) { const y = m.get(x.id); if (y) { x.platform = y.platform; x.url = y.url; x.affiliate_url = y.affiliate_url; } }
+    }
   }
   // campeões: todo dia, fora do intervalo de 1 dia, não esgotado; Amazon só com preço conferido há pouco.
   // O que saiu há mais tempo vai primeiro.
@@ -379,7 +399,9 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
     if (o.kind !== "cupom" && foraDoPerfil(c.perfil_id, tt)) return false;
     // 26/Nov (Bruno): lista de bloqueio do painel + nada de venda internacional
     if (o.kind !== "cupom" && motivoBloqueio(bloqueios, c.perfil_id, o)) return false;
-    if (isFralda(tt) && (!FRALDA_BOA.test(tt) || fraldas / t >= TETO_FRALDA)) return false;
+    // 21/12 rotina: o teto de fralda conta sobre o dia planejado (a equipe concentrava fralda às 8h: 69% dos posts da hora,
+    // 22% do dia); contado sobre o que já saiu, travava na 2ª fralda da manhã
+    if (isFralda(tt) && (!FRALDA_BOA.test(tt) || fraldas / (rotina ? Math.max(t, totalDoDia()) : t) >= TETO_FRALDA)) return false;
     if (AMAMENTA.test(tt) && !ehGadget(tt) && nAmamenta / t >= TETO_AMAMENTA) return false;
     if (BRINQUEDO.test(tt) && nBrinq / t >= TETO_BRINQUEDO) return false;
     // 26/Nov: no Mãe, sem marca conhecida abaixo de R$ 20 fica de fora (pincel descartável, pomada sem marca...)
@@ -429,7 +451,7 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
     const ordem = dupla && nAuto < nTele ? [poolCol, poolCanal] : [poolCanal, poolCol];
     for (const pool of ordem) {
       const geekCheio = nGeek / Math.max(total, 1) >= META_GEEK_1111;
-      const i = pool.findIndex((o) => pred(o) && permitido(o) && !jaFoi(o) && !(o.geek && geekCheio));
+      const i = pool.findIndex((o) => daLoja(o) && pred(o) && permitido(o) && !jaFoi(o) && !(o.geek && geekCheio));
       if (i >= 0) return pool.splice(i, 1)[0];
     }
     return null;
@@ -438,58 +460,73 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
     const t = Math.max(total, 1);
     let o: Cand | null = null;
     if (nCupons / t < metaCupom) {
-      const i = poolCupom.findIndex((x) => x.title == null || !jaFoi(x));
+      const atrasadas = rotina ? lojasAtrasadas(naHora) : null;
+      const i = poolCupom.findIndex((x) => (x.title == null || !jaFoi(x)) && (!atrasadas || atrasadas.includes(lojaRotina(x) as LojaRotina)));
       if (i >= 0) { o = poolCupom.splice(i, 1)[0]; nCupons++; }
     }
-    if (!o && poolCampeao.length && nCampeoes / t < META_CAMPEAO) {
-      const i = poolCampeao.findIndex((x) => !jaFoi(x) && permitido(x)); // 12/Nov: teto de fralda vale pro campeão também
-      if (i >= 0) { o = poolCampeao.splice(i, 1)[0]; nCampeoes++; }
-    }
-    if (!o && nGadget < Math.ceil(t / GADGET_A_CADA)) {
-      // tipo novo primeiro (Maternas, depois Geek); só repete tipo se não tiver nenhum outro
-      const novo = (x: Cand) => ehGadget(x.title) && !tiposGadget.has(tipoGadget(x.title));
-      o = pega(novo);
-      if (!o) { const i = poolGadgetGeek.findIndex((x) => !jaFoi(x) && novo(x) && !amazonCaraNaGeral(x)); if (i >= 0) o = poolGadgetGeek.splice(i, 1)[0]; }
-      if (!o) o = pega((x) => ehGadget(x.title));
-      if (!o) { const i = poolGadgetGeek.findIndex((x) => !jaFoi(x) && !amazonCaraNaGeral(x)); if (i >= 0) o = poolGadgetGeek.splice(i, 1)[0]; }
-      if (o) tiposGadget.add(tipoGadget(o.title));
-    }
-    if (!o && R?.meta_lojas) {
-      const atras = Object.entries(R.meta_lojas).map(([g, m]) => [g, (nLoja.get(g) ?? 0) / t - m / 100] as [string, number]).filter(([, d]) => d < 0).sort((x, y) => x[1] - y[1]);
-      for (const [g] of atras) { o = pega((x) => grupoLoja(x) === g && (x.price_current ?? 0) > 0 && (x.price_current ?? 0) <= 250); if (o) break; } // até R$ 250 (mediana dos concorrentes ~R$ 60)
-    }
-    if (!o && R) {
-      // categoria mais atrasada na cota primeiro; dentro dela, faixa de preço, desconto mínimo, marca e variação
-      const ordem = R.categorias.filter((k) => k.meta > 0).map((k) => [k, (nCat.get(k.nome) ?? 0) / t - k.meta / 100] as [CategoriaRegra, number]).filter(([, d]) => d < 0).sort((a, b) => a[1] - b[1]);
-      for (const [k] of ordem) {
-        const daCat = (x: Cand) => {
-          if (categoriaDe(R, x)?.nome !== k.nome) return false;
-          const p = x.price_current ?? 0;
-          if (k.preco_min != null && p < k.preco_min) return false;
-          if (k.preco_max != null && p > k.preco_max) return false;
-          if (k.desconto_min != null) { const d = x.discount_pct ?? (x.price_original && p ? Math.round((1 - p / x.price_original) * 100) : 0); if (d < k.desconto_min) return false; }
-          if (k.so_marca && !temMarca(R, x.title)) return false;
-          if (k.variar && (nTipo.get(k.nome + ":" + (palavraQueCasou(k.palavras, x.title) ?? "")) ?? 0) >= 2) return false;
-          return true;
-        };
-        o = (k.marca_primeiro || k.so_marca ? pega((x) => daCat(x) && temMarca(R, x.title)) : null) ?? (k.so_marca ? null : pega(daCat));
-        if (o) break;
+    // 21/12 rotina do dia: a hora escolhe a loja (mais atrasada primeiro) e a cadeia de sempre escolhe o produto dela.
+    // Shopee: campeão (já vendeu) primeiro, sem esperar a meta de campeão (Bruno 21/12: "vamos começar pelos campeões").
+    // 8h: Amazon começa pela fralda, como a equipe (69% dos posts das 8h eram fralda).
+    const cadeia = (): Cand | null => {
+      let o: Cand | null = null;
+      if (lojaFiltro === "shopee") { const i = poolCampeao.findIndex((x) => daLoja(x) && !jaFoi(x) && permitido(x)); if (i >= 0) { o = poolCampeao.splice(i, 1)[0]; nCampeoes++; } }
+      if (!o && lojaFiltro === "amazon" && brtHour() === 8) o = pega((x) => isFralda(x.title));
+      if (!o && poolCampeao.length && nCampeoes / t < META_CAMPEAO) {
+        const i = poolCampeao.findIndex((x) => daLoja(x) && !jaFoi(x) && permitido(x)); // 12/Nov: teto de fralda vale pro campeão também
+        if (i >= 0) { o = poolCampeao.splice(i, 1)[0]; nCampeoes++; }
       }
+      if (!o && nGadget < Math.ceil(t / GADGET_A_CADA)) {
+        // tipo novo primeiro (Maternas, depois Geek); só repete tipo se não tiver nenhum outro
+        const novo = (x: Cand) => ehGadget(x.title) && !tiposGadget.has(tipoGadget(x.title));
+        o = pega(novo);
+        if (!o) { const i = poolGadgetGeek.findIndex((x) => daLoja(x) && !jaFoi(x) && novo(x) && !amazonCaraNaGeral(x)); if (i >= 0) o = poolGadgetGeek.splice(i, 1)[0]; }
+        if (!o) o = pega((x) => ehGadget(x.title));
+        if (!o) { const i = poolGadgetGeek.findIndex((x) => daLoja(x) && !jaFoi(x) && !amazonCaraNaGeral(x)); if (i >= 0) o = poolGadgetGeek.splice(i, 1)[0]; }
+        if (o) tiposGadget.add(tipoGadget(o.title));
+      }
+      if (!o && R?.meta_lojas) {
+        const atras = Object.entries(R.meta_lojas).map(([g, m]) => [g, (nLoja.get(g) ?? 0) / t - m / 100] as [string, number]).filter(([, d]) => d < 0).sort((x, y) => x[1] - y[1]);
+        for (const [g] of atras) { o = pega((x) => grupoLoja(x) === g && (x.price_current ?? 0) > 0 && (x.price_current ?? 0) <= 250); if (o) break; } // até R$ 250 (mediana dos concorrentes ~R$ 60)
+      }
+      if (!o && R) {
+        // categoria mais atrasada na cota primeiro; dentro dela, faixa de preço, desconto mínimo, marca e variação
+        const ordem = R.categorias.filter((k) => k.meta > 0).map((k) => [k, (nCat.get(k.nome) ?? 0) / t - k.meta / 100] as [CategoriaRegra, number]).filter(([, d]) => d < 0).sort((a, b) => a[1] - b[1]);
+        for (const [k] of ordem) {
+          const daCat = (x: Cand) => {
+            if (categoriaDe(R, x)?.nome !== k.nome) return false;
+            const p = x.price_current ?? 0;
+            if (k.preco_min != null && p < k.preco_min) return false;
+            if (k.preco_max != null && p > k.preco_max) return false;
+            if (k.desconto_min != null) { const d = x.discount_pct ?? (x.price_original && p ? Math.round((1 - p / x.price_original) * 100) : 0); if (d < k.desconto_min) return false; }
+            if (k.so_marca && !temMarca(R, x.title)) return false;
+            if (k.variar && (nTipo.get(k.nome + ":" + (palavraQueCasou(k.palavras, x.title) ?? "")) ?? 0) >= 2) return false;
+            return true;
+          };
+          o = (k.marca_primeiro || k.so_marca ? pega((x) => daCat(x) && temMarca(R, x.title)) : null) ?? (k.so_marca ? null : pega(daCat));
+          if (o) break;
+        }
+      }
+      if (!o && fraldas / t < META_FRALDA) o = pega((x) => isFralda(x.title));
+      if (!o && nSaude / t < META_SAUDE) o = pega((x) => SAUDE.test(x.title || ""));
+      if (!o && nLenco / t < META_LENCO) o = pega((x) => LENCO.test(x.title || ""));
+      if (!o && mixBlack && nNatura / t < 0.08) o = pega((x) => ehNatura(x));
+      if (!o && shopees / t < metaShopee) o = pega((x) => x.platform === "shopee");
+      if (!o && magalus / t < (mixBlack ? 0.12 : metaMagalu(c.perfil_id))) o = pega((x) => x.platform === "magalu");
+      if (!o && mls / t < metaMl && nMlCaro / t < META_ML_CARO) o = pega(ehMlCaro);
+      if (!o && maternas && mls / t < metaMl && nMlBasico / t < META_ML_BASICO) o = pega(ehMlBasico);
+      if (!o && mls / t < metaMl) o = pega((x) => x.platform === "ml");
+      if (!o && amazons / t < metaAmazon) o = pega((x) => x.platform === "amazon");
+      if (!o) {
+        if (dupla) o = pega(() => true); // canal (maior desconto) antes dos coletores
+        else o = pega((x) => x.platform !== "amazon" && x.platform !== "ml") ?? pega(() => true); // o resto: Shopee
+      }
+      return o;
+    };
+    if (!o && rotina) {
+      for (const l of lojasAtrasadas(naHora)) { lojaFiltro = l; o = cadeia(); if (o) break; }
+      lojaFiltro = null;
     }
-    if (!o && fraldas / t < META_FRALDA) o = pega((x) => isFralda(x.title));
-    if (!o && nSaude / t < META_SAUDE) o = pega((x) => SAUDE.test(x.title || ""));
-    if (!o && nLenco / t < META_LENCO) o = pega((x) => LENCO.test(x.title || ""));
-    if (!o && mixBlack && nNatura / t < 0.08) o = pega((x) => ehNatura(x));
-    if (!o && shopees / t < metaShopee) o = pega((x) => x.platform === "shopee");
-    if (!o && magalus / t < (mixBlack ? 0.12 : metaMagalu(c.perfil_id))) o = pega((x) => x.platform === "magalu");
-    if (!o && mls / t < metaMl && nMlCaro / t < META_ML_CARO) o = pega(ehMlCaro);
-    if (!o && maternas && mls / t < metaMl && nMlBasico / t < META_ML_BASICO) o = pega(ehMlBasico);
-    if (!o && mls / t < metaMl) o = pega((x) => x.platform === "ml");
-    if (!o && amazons / t < metaAmazon) o = pega((x) => x.platform === "amazon");
-    if (!o) {
-      if (dupla) o = pega(() => true); // canal (maior desconto) antes dos coletores
-      else o = pega((x) => x.platform !== "amazon" && x.platform !== "ml") ?? pega(() => true); // o resto: Shopee
-    }
+    if (!o) o = cadeia();
     if (!o) break;
     escolhidos.push(o);
     usados.add(chaveProduto(o.title));
@@ -498,6 +535,7 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
     if (o.source === "telegram") nTele++; else if (o.source === "auto") nAuto++;
     { const tt = o.title || ""; if (SAUDE.test(tt)) nSaude++; if (LENCO.test(tt)) nLenco++; if (AMAMENTA.test(tt)) nAmamenta++; if (BRINQUEDO.test(tt)) nBrinq++; if (ehGadget(tt)) nGadget++; contaCat(o); if (ehEquip(o)) { nEquip++; const k = tipoEquip(o.title); tiposEquip.set(k, (tiposEquip.get(k) ?? 0) + 1); } if (ehNatura(o)) nNatura++; if (ALIMENTA.test(tt)) nAlimenta++; if (SAUDE_APAR.test(tt)) nSaudeApar++; }
     { const g = grupoLoja(o); nLoja.set(g, (nLoja.get(g) ?? 0) + 1); }
+    if (rotina) { const l = lojaRotina(o); naHora.set(l, (naHora.get(l) ?? 0) + 1); }
     total++; if (isFralda(o.title)) fraldas++; if (o.platform === "amazon") amazons++; if (o.platform === "ml") mls++; if (o.platform === "shopee") shopees++; if (o.platform === "magalu") magalus++;
     if (ehMlCaro(o)) nMlCaro++;
     if (ehMlBasico(o)) nMlBasico++;
@@ -600,7 +638,9 @@ export async function autoEnqueueAll(db: DB): Promise<AutoEnqueueResult> {
     .eq("auto_enqueue", true);
 
   // fim de semana: a geral fica em no máx. 30/dia (31/Out) — ver lib/fim-de-semana.ts
-  const camps = ((campaigns ?? []) as AutoCampaign[]).map((c) => comPlantao({ ...c, auto_daily_cap: tetoDoDia(c) }));
+  const camps = ((campaigns ?? []) as AutoCampaign[]).map((c) => comPlantao({ ...c, auto_daily_cap: tetoDoDia(c) }))
+    // 21/12 rotina do dia: teto e janela da geral das Maternas vêm da grade (dia útil 72, 8h às 20h; fim de semana 32, 9h às 20h)
+    .map((c) => (usaRotina(c) ? { ...c, auto_daily_cap: totalDoDia(), auto_window_start: janelaRotina().ini, auto_window_end: janelaRotina().fim } : c));
   result.campaigns_checked = camps.length;
 
   const hour = brtHour();

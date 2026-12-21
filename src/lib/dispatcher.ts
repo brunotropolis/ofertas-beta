@@ -24,6 +24,7 @@ import { buildCouponCaption, buildMaternityCaption, isFralda, type PromoMeta } f
 import { loadCuponsDoDia, melhorCupom, cupomNatura } from "@/lib/cupom-do-dia";
 import { CAMPANHA_CODIGO, LNKS_ETIQUETA, codigoCampanha, comGrupo, grupoNoLnks, linkDaLoja, linkLnks, lojaDoLink, marcaGrupo, nomeDaLoja, corDaLoja } from "@/lib/encurtar";
 import { intervaloFimDeSemana } from "@/lib/fim-de-semana";
+import { usaRotina, devidoAteAgora, inicioDaHora, janelaRotina } from "@/lib/rotina";
 import { comPlantao, emPausaPlantao } from "@/lib/plantao";
 
 const EVO_URL = process.env.EVOLUTION_API_URL!;
@@ -500,6 +501,16 @@ async function campaignIsDue(db: DB, campaign: Campaign): Promise<boolean> {
     .maybeSingle();
   if (!data?.sent_at) return true;
   const elapsedMin = (Date.now() - new Date(data.sent_at as string).getTime()) / 60_000;
+  // 21/12 rotina do dia (lib/rotina.ts): a geral das Maternas solta o que a hora pede, espalhado por igual na hora
+  // (ex.: 6 na hora = 1 a cada 10 min), com no mínimo 2 min entre um envio e outro
+  if (usaRotina(campaign)) {
+    if (elapsedMin < 2) return false;
+    const { data: env } = await db.from("publication_log").select("queue_id")
+      .eq("campaign_id", campaign.id).eq("status", "success").gte("sent_at", inicioDaHora()).limit(500);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const saiu = new Set(((env ?? []) as any[]).map((r) => r.queue_id)).size;
+    return saiu < devidoAteAgora();
+  }
   // 22/Out: a operação manual concentrava posts das 8h às 11h (cupons especiais de manhã) →
   // na campanha geral, de manhã o intervalo cai pra 2 min (o resto do dia segue o da campanha)
   // fim de semana (31/Out): a geral espalha no máx. 30 posts pela janela, sem o ritmo de 2 min da manhã
@@ -521,7 +532,9 @@ function foraDaJanela(campaign: Campaign): { ini: number; fim: number } | null {
   if (!campaign.perfil_id || campaign.perfil_id === PERFIL_GEEK || campaign.auto_window_end == null) return null;
   if (ehDiaFritar()) return null; // dia de fritar (11/11) tem janela própria no auto-enqueue
   const c = comPlantao(campaign);
-  const ini = c.auto_window_start ?? 8, fim = c.auto_window_end ?? 24;
+  // 21/12 rotina do dia: a geral das Maternas usa a janela da grade (até 20h59)
+  const jr = usaRotina(campaign) ? janelaRotina() : null;
+  const ini = jr?.ini ?? c.auto_window_start ?? 8, fim = jr?.fim ?? c.auto_window_end ?? 24;
   const h = new Date(Date.now() - 3 * 3600_000).getUTCHours();
   return h < ini || h >= fim || emPausaPlantao(h, c.perfil_id) ? { ini, fim } : null;
 }
