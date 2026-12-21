@@ -2,6 +2,9 @@
 // convites normais (depois da Black) no grupo geral das Maternas, seg 30/11 a sáb 12/12 (mesmo fim dos convites de Fraldas/Cupons),
 // Lar 12h40 e Mãe 18h40, revezando as 5 artes de cada (artes/l1-5.jpg e m1-5.jpg, textos em textos.md).
 // Uso: node agendar_normais.mjs [--dry]
+// 21/12 (Bruno: "altera os avisos de grupos, do lar e da beleza, coloca um por dia, alternando os dias"):
+//   node agendar_normais.mjs --alternar --de 2026-12-22 --ate 2026-01-04  > 1 convite por dia, Lar num dia e Mãe no outro
+//   (ref aviso_larmae_a_*; desfazer igual trocando o prefixo)
 // Desfazer: delete from publication_queue where offer_id in (select id from offers where source_ref like 'aviso_larmae_n_%' and status='queued');
 //           delete from offers where source_ref like 'aviso_larmae_n_%' and status='queued';
 import fs from "node:fs";
@@ -12,6 +15,9 @@ const BASE = "https://qkherjtsvakmpkxebuwy.supabase.co", U = `${BASE}/rest/v1`;
 const H = { apikey: K, Authorization: `Bearer ${K}`, "content-type": "application/json", Prefer: "return=representation" };
 const PERFIL = "8e8332fa-ebd8-41d5-948f-21bb6cd27a97", GERAL = "c3fa658f-fb1d-4a65-a978-3576506e62a0";
 const DRY = process.argv.includes("--dry");
+const ALT = process.argv.includes("--alternar");
+const arg = (k, pad) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : pad; };
+const DE = arg("--de", "2026-11-30"), ATE = arg("--ate", "2026-12-12");
 const DIR = new URL(".", import.meta.url).pathname.replace(/^\/([A-Z]:)/, "$1");
 const LINK = { l: "https://asofertasmaternas.com.br/l/lar", m: "https://asofertasmaternas.com.br/l/mae" };
 const HORA = { l: "12:40", m: "18:40" };
@@ -42,11 +48,11 @@ for (const g of ["l", "m"]) for (let i = 1; i <= 5; i++) {
   if (!up.ok) throw new Error("upload " + arte + " " + (await up.text()).slice(0, 200));
 }
 let pos = 2000, n = 0, d = 0;
-for (let t = Date.parse("2026-11-30T12:00:00-03:00"); t <= Date.parse("2026-12-12T12:00:00-03:00"); t += 86400000, d++) {
+for (let t = Date.parse(`${DE}T12:00:00-03:00`); t <= Date.parse(`${ATE}T12:00:00-03:00`); t += 86400000, d++) {
   const dia = new Date(t - 3 * 3600e3).toISOString().slice(0, 10);
-  for (const g of ["l", "m"]) {
-    const i = d % 5, arte = `${g}${i + 1}`, [titulo, texto] = T[g][i];
-    const quando = new Date(`${dia}T${HORA[g]}:00-03:00`), ref = `aviso_larmae_n_${arte}_${dia}`, link = LINK[g];
+  for (const g of ALT ? [d % 2 === 0 ? "l" : "m"] : ["l", "m"]) {
+    const i = (ALT ? Math.floor(d / 2) : d) % 5, arte = `${g}${i + 1}`, [titulo, texto] = T[g][i];
+    const quando = new Date(`${dia}T${HORA[g]}:00-03:00`), ref = `aviso_larmae_${ALT ? "a" : "n"}_${arte}_${dia}`, link = LINK[g];
     if (DRY) { console.log("dry", ref, quando.toISOString(), titulo); n++; continue; }
     const ja = await (await fetch(`${U}/offers?source_ref=eq.${ref}&select=id`, { headers: H })).json();
     if (ja.length) { console.log("ja existe", ref); continue; }
