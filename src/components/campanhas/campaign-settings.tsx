@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Settings2, Trash2, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Database } from "@/lib/types/database";
+import { ROTINA_LIGADA, ROTINA_DESDE, PERFIL_MATERNAS_ROTINA, MAGALU_SO_CUPOM, UTIL, FDS, totalGrade, porLojaGrade, type Grade } from "@/lib/rotina-grade";
 
 type Campaign = Database["public"]["Tables"]["campaigns"]["Row"];
 
@@ -197,6 +198,7 @@ export default function CampaignSettings({
                 <HourSelect value={form.auto_window_end} min={1} max={24} onChange={(v) => set("auto_window_end", v)} />
               </Field>
             </div>
+            {ROTINA_LIGADA && (campaign as unknown as { perfil_id?: string | null }).perfil_id === PERFIL_MATERNAS_ROTINA && (form.categoria ?? "geral") === "geral" && <RotinaInfo />}
             <p className="text-[11.5px] text-zinc-400 leading-relaxed">
               Janela de {windowHours}h com 1 post a cada {form.timer_minutes}min cabe até <b className="text-zinc-200">{maxByTimer}</b> posts/dia.
               {" "}O teto atual é <b className="text-zinc-200">{form.auto_daily_cap}</b>
@@ -289,6 +291,36 @@ function ToggleRow({ label, hint, value, onChange }: { label: string; hint?: str
       >
         <span className={cn("absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white transition-transform", value && "translate-x-5")} />
       </button>
+    </div>
+  );
+}
+
+// 21/12 noite (Bruno: "atualiza o sistema para ficar o checklist e nosso sistema com as mesmas bases"): na geral das
+// Maternas a grade da rotina manda (teto, janela e loja por hora); os campos acima só voltam a valer se ela for desligada.
+const NOME_LOJA: Record<string, string> = { ml: "ML", amazon: "Amazon", shopee: "Shopee", natura: "Natura", magalu: "Magalu" };
+function GradeTabela({ g, titulo }: { g: Grade; titulo: string }) {
+  const tot = porLojaGrade(g);
+  return (
+    <div>
+      <p className="text-[11.5px] text-zinc-300 font-medium mb-1">{titulo}: {totalGrade(g)} posts ({Object.entries(tot).map(([l, n]) => `${NOME_LOJA[l]} ${n}`).join(", ")})</p>
+      <div className="grid grid-cols-2 gap-x-4 text-[11px] text-zinc-400">
+        {Object.entries(g).map(([h, lj]) => (
+          <div key={h}>{h}h: {Object.entries(lj).map(([l, n]) => `${NOME_LOJA[l]} ${n}`).join(" + ")}</div>
+        ))}
+      </div>
+    </div>
+  );
+}
+function RotinaInfo() {
+  return (
+    <div className="rounded-lg border border-lime-500/30 bg-lime-500/5 p-3 space-y-3">
+      <p className="text-[11.5px] text-lime-300 leading-relaxed">
+        Rotina do dia ligada desde {ROTINA_DESDE.split("-").reverse().join("/")}: nesta campanha quem manda é a grade abaixo
+        (quantos posts e de qual loja em cada hora, até 6 por hora). Teto, janela e intervalo daqui só voltam a valer se a rotina for desligada.
+        {MAGALU_SO_CUPOM && " Magalu só sai com cupom dos canais ligado a um produto. Oferta montada do Promoçãozinha e cupom fresco furam a fila e contam na loja deles."}
+      </p>
+      <GradeTabela g={UTIL} titulo="Dia útil" />
+      <GradeTabela g={FDS} titulo="Sábado e domingo" />
     </div>
   );
 }

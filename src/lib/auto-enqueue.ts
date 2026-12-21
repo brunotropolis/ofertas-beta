@@ -209,6 +209,9 @@ const ML_BASICO = /bepantol|hipogl|desitin|pomada|sab[aã]o (l[ií]quido|em p[o�
 const ehMlBasico = (o: Cand) => o.platform === "ml" && ML_BASICO.test(o.title || "") && (o.price_current ?? 0) > 0 && (o.price_current ?? 0) <= 130;
 const BEBE_CARO = /cadeira (de|para) (carro|auto)|cadeirinha|beb[eê] conforto|bab[aá] eletr|carrinho de beb|carrinho (de )?passeio|ber[çc]o|banheira|cercadinho|andador|canguru|monitor/i;
 const ehMlCaro = (o: Cand) => o.platform === "ml" && BEBE_CARO.test(o.title || "") && (o.price_current ?? 0) >= 100;
+// 21/12 noite (simulação de 22/12: 3 bebê conforto Cosco e 2 berços Serenata no mesmo dia): no máx. 2 do mesmo tipo
+// de item caro do ML por dia. A regra "no máx. 2 do mesmo tipo" existia (equipVaria) mas tinha ficado sem uso.
+const tipoCaro = (t: string | null) => ((t || "").match(BEBE_CARO)?.[0] || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/\s+/)[0];
 function ehDataDupla(): boolean {
   const brt = new Date(Date.now() - 3 * 3600_000);
   return brt.getUTCDate() === brt.getUTCMonth() + 1;
@@ -254,6 +257,9 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
   let total = feitos.length;
   let nCampeoes = feitos.filter((o) => o.campeao).length;
   let nMlCaro = feitos.filter((o) => ehMlCaro(o as Cand)).length;
+  const tiposCaro = new Map<string, number>();
+  feitos.filter((o) => ehMlCaro(o as Cand)).forEach((o) => { const k = tipoCaro(o.title); tiposCaro.set(k, (tiposCaro.get(k) ?? 0) + 1); });
+  const caroVaria = (x: Cand) => (tiposCaro.get(tipoCaro(x.title)) ?? 0) < 2;
   let nMlBasico = feitos.filter((o) => ehMlBasico(o as Cand)).length;
   let fraldas = feitos.filter((o) => isFralda(o.title)).length;
   let amazons = feitos.filter((o) => o.platform === "amazon").length;
@@ -403,6 +409,7 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
     if (c.perfil_id === PERFIL_GEEK && BRINQUEDO_GEEK.test(tt)) return false;
     // 25/Nov (Bruno: "aplica a correção em tudo"): regra única do perfil, igual nos grupos e canais (regras-perfil.ts)
     if (o.kind !== "cupom" && foraDoPerfil(c.perfil_id, tt)) return false;
+    if (ehMlCaro(o) && !caroVaria(o)) return false;
     // 21/12 noite: oferta montada do Promoçãozinha vale até 15 min depois de sair lá (depois o estoque/condição some)
     // 21/12 noite: Natura do Telegram sai com o preço e o cupom da loja de outra consultora (não confere na nossa);
     // a Natura da geral vem do coletor da loja da Day (preço lido na nossa loja)
@@ -560,7 +567,7 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
     { const g = grupoLoja(o); nLoja.set(g, (nLoja.get(g) ?? 0) + 1); }
     if (rotina) { const l = lojaRotina(o); naHora.set(l, (naHora.get(l) ?? 0) + 1); }
     total++; if (isFralda(o.title)) fraldas++; if (o.platform === "amazon") amazons++; if (o.platform === "ml") mls++; if (o.platform === "shopee") shopees++; if (o.platform === "magalu") magalus++;
-    if (ehMlCaro(o)) nMlCaro++;
+    if (ehMlCaro(o)) { nMlCaro++; const k = tipoCaro(o.title); tiposCaro.set(k, (tiposCaro.get(k) ?? 0) + 1); }
     if (ehMlBasico(o)) nMlBasico++;
     if (o.geek) nGeek++;
   }
@@ -610,7 +617,7 @@ export function exclusivaNoAr(o: any, agora = Date.now()): boolean {
 // últimas 10h entre o mínimo do cupom e R$ 200. Sai na geral das Maternas furando a fila, com o código e o preço com o
 // cupom. Cada código sai 1 vez. Sem produto com leitura fresca, pede leitura e tenta no próximo minuto (até 6h).
 export const MAGALU_CUPOM_MIN_MAX = 150;
-const BASICO_MAGALU = /fralda|f[oó]rmula|len[cç]o|sab[aã]o|lava roupas|amaciante|mamadeira|pomada/i;
+const BASICO_MAGALU = /fralda|len[cç]o|sab[aã]o|lava roupas|amaciante|pomada|algod[aã]o/i;
 export function regraCupomMagalu(t: string): { valor: number | null; pct: number | null; min: number } | null {
   const s = (t || "").replace(/\s+/g, " ");
   const v = s.match(/R\$\s*(\d+(?:[.,]\d+)?)\s*(?:OFF\s*)?(?:de desconto\s*)?(?:em|nas?|para)?\s*(?:compras?\s*)?(?:acima de|a partir de|em)\s*R\$\s*(\d+(?:[.,]\d+)?)/i);
@@ -659,7 +666,7 @@ async function magaluComCupom(db: DB, c: AutoCampaign): Promise<string> {
       for (const l of (lidas ?? []) as { sku: string; preco: number | null; disponivel: boolean | null }[])
         if (l.disponivel !== false && l.preco && l.preco >= r.min && l.preco <= 200) ok.set(l.sku, l.preco);
       const comLeitura = cand.map((o) => ({ o, preco: ok.get(caminhoDaUrl(o.url ?? "")?.sku ?? "") })).filter((x) => x.preco)
-        // básico da mãe primeiro (era o que a equipe postava na Magalu: fralda, fórmula, lenço, sabão), depois o mais perto do mínimo
+        // básico da mãe primeiro (fralda, lenço, sabão, pomada; fórmula e mamadeira não, Lei 11.265), depois o mais perto do mínimo
         .sort((a, b) => (Number(!BASICO_MAGALU.test(a.o.title ?? "")) - Number(!BASICO_MAGALU.test(b.o.title ?? ""))) || (a.preco as number) - (b.preco as number));
       if (!comLeitura.length) {
         for (const o of cand.slice(0, 10)) { const cm = caminhoDaUrl(o.url ?? ""); if (cm) await pedirLeituraMagalu(db, cm.sku, cm.caminho); }

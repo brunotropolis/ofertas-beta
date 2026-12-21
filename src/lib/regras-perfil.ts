@@ -77,10 +77,19 @@ export const BELEZA: Record<string, RegExp> = {
 };
 export const catDe = (cats: Record<string, RegExp>, titulo: string | null | undefined): string | null => { const t = titulo || ""; for (const [k, r] of Object.entries(cats)) if (r.test(t)) return k; return null; };
 
+// 21/12 noite (revisão: a página do Levantamento dizia "continua igual: nada de mamadeira, bico, chupeta e fórmula" e o
+// sistema só tinha teto de 6%; a simulação de 22/12 tinha 2 kits de mamadeira). Lei 11.265 (NBCAL): fórmula infantil,
+// fórmula de seguimento, mamadeira, bico, chupeta e protetor de mamilo não podem ter promoção comercial (art. 4º). Acessório (aquecedor, esterilizador,
+// escova, secador, prendedor de chupeta) segue liberado.
+export const NBCAL = /mamadeira|\bbicos?\b|chupeta|f[oó]rmula infantil|f[oó]rmula l[aá]ctea|f[oó]rmula de seguimento|protetor(es)? de mamilo|\bnan\b|aptamil|aptanutri|milnutri|nestonutri|enfamil|similac|nestogeno|nest[oó]geno/i;
+const NBCAL_ACESSORIO = /aquecedor|esteriliz|escova|secador|prendedor|porta.?chupeta|suporte|lava.?mamadeira|kit higiene/i;
+export const proibidoNbcal = (t: string) => NBCAL.test(t) && !NBCAL_ACESSORIO.test(t);
+
 export function foraDoPerfil(perfilId: string | null | undefined, titulo: string | null | undefined): string | null {
   const t = titulo || "";
   if (!t) return null;
   if (tituloQuebrado(t)) return "título quebrado";
+  if ((perfilId === PERFIL.maternas || perfilId === PERFIL.mae) && proibidoNbcal(t)) return "Lei 11.265 (mamadeira, bico, chupeta, fórmula)";
   switch (perfilId) {
     case PERFIL.maternas: {
       if (CRIANCA_MAIOR.test(t) && !/\b(0|1|2|3) ?(a|\+|meses)/i.test(t)) return "brinquedo de criança maior";
