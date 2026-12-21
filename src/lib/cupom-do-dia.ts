@@ -85,6 +85,19 @@ export function melhorCupom(
   return ok.sort((a, b) => desconto(b, price) - desconto(a, price))[0];
 }
 
+// 21/Dez: "CUPOM NATURA + DESCONTO PROGRESSIVO ... 15% OFF: DEZEMBRO" virava cupom PROGRESSIVO (17 a 21/12, código que
+// não existe). Os códigos da Natura são palavra comum (JUNHO, VIDA, DEZEMBRO), que o codigoValido barra: por isso o
+// código sai da linha que fala do cupom, depois dos dois pontos. Sem código claro, o post vai sem cupom.
+const NAO_E_CODIGO_NATURA = new Set(["PROGRESSIVO", "NATURA", "AVON", "DESCONTO", "CUPOM", "OFF", "FRETE", "GRATIS"]);
+export function codigoNatura(meta: { codes?: string[]; regra?: string } | null | undefined, codigo?: string | null): string | null {
+  for (const l of (meta?.regra || "").split("\n")) {
+    if (!/cupom|c[oó]digo|🎟|🏷/iu.test(l)) continue;
+    const c = l.match(/:\s*\*?([A-Z0-9]{3,20})\*?\s*$/)?.[1];
+    if (c && /[A-Z]/.test(c) && !NAO_E_CODIGO_NATURA.has(c)) return c;
+  }
+  return [...(meta?.codes ?? []), codigo ?? ""].find((c) => c && !NAO_E_CODIGO_NATURA.has(c.toUpperCase())) ?? null;
+}
+
 /**
  * 16/Dez (Garimpeira): a equipe punha cupom em 82% dos posts de Natura (NATURAOFF, OFFQUINZE, PROGRESSIVO...);
  * o robô, em 8%. Cupom Natura vale pra loja inteira da consultoria: pega o mais novo capturado nos últimos 5 dias.
@@ -95,7 +108,10 @@ export async function cupomNatura(db: SupabaseClient): Promise<string | null> {
   const { data } = await (db as any)
     .from("offers").select("coupon_code, coupon_meta, created_at")
     .eq("kind", "cupom").eq("coupon_meta->>loja", "natura").gte("created_at", since)
-    .order("created_at", { ascending: false }).limit(1);
-  const o = (data ?? [])[0] as { coupon_code?: string | null; coupon_meta?: { codes?: string[] } | null } | undefined;
-  return o?.coupon_meta?.codes?.[0] || o?.coupon_code || null;
+    .order("created_at", { ascending: false }).limit(10);
+  for (const o of (data ?? []) as { coupon_code?: string | null; coupon_meta?: { codes?: string[]; regra?: string } | null }[]) {
+    const c = codigoNatura(o.coupon_meta, o.coupon_code);
+    if (c) return c;
+  }
+  return null;
 }
