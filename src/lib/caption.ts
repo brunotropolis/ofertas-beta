@@ -433,10 +433,29 @@ function buildCouponListCaption(offer: CaptionOffer, lista: CupomLista[]): strin
   return semLinkDeCanal(parts.join("\n\n"));
 }
 
+/** Regra do cupom em 1 linha ("15% OFF acima de R$ 79, limitado a R$ 60"), sem o código. */
+export function regraDoCupom(offer: CaptionOffer): string {
+  const codes = offer.coupon_meta?.codes?.length ? offer.coupon_meta.codes : offer.coupon_code ? [offer.coupon_code] : [];
+  return (offer.coupon_meta?.regra || offer.extra_text || "")
+    .split("\n").map((l) => l.replace(/[🎟📍✅🔥💥🏷️]/gu, "").trim()).filter(Boolean)
+    .map((l) => codes.reduce((acc, c) => acc.replace(new RegExp(`[:\\s-]*\\b${c}\\b`, "g"), ""), l).trim())
+    .filter((l) => l && !/^cupom\b/i.test(l) && /\d/.test(l))[0] ?? "";
+}
+
 /** Post de CUPOM (sem IA), no formato do grupo. */
 export function buildCouponCaption(offer: CaptionOffer): string {
   const lista = (offer.coupon_meta as { lista?: CupomLista[] } | null | undefined)?.lista;
   if (Array.isArray(lista) && lista.length) return buildCouponListCaption(offer, lista);
+  // 21/12 (Bruno: "vamos disparar esses avisos de cupons como a equipe fazia?"): lista de códigos dos canais, cada um
+  // com a regra e o link próprio ("Na lista:"), o modelo principal da equipe (283 de 450 avisos de cupom do ML)
+  const cm = offer.coupon_meta as { codes?: string[]; regras?: string[]; links?: string[]; loja?: string } | null | undefined;
+  if (cm?.links?.length && cm.codes?.length === cm.links.length) {
+    const lj = LOJA[cm.loja || offer.platform || ""] || "";
+    const umLink = new Set(cm.links).size === 1; // link igual pra todos (página de ofertas da conta): sai 1 vez no fim
+    return semLinkDeCanal([`*🟡CUPOM ${lj.toUpperCase()} 🟡*`,
+      cm.codes.map((c, i) => [`🎟️ *${c}*`, cm.regras?.[i], umLink ? null : `Na lista: ${cm.links![i]}`].filter(Boolean).join("\n")).join("\n\n"),
+      AVISO_CUPOM, umLink ? `👉 Aplique o cupom no pagamento e compre pelo nosso link:\n${cm.links[0]}` : null].filter(Boolean).join("\n\n"));
+  }
   const loja = LOJA[offer.coupon_meta?.loja || offer.platform || ""] || "";
   const codes = offer.coupon_meta?.codes?.length ? offer.coupon_meta.codes : offer.coupon_code ? [offer.coupon_code] : [];
   const regras = (offer.coupon_meta?.regra || offer.extra_text || "")

@@ -19,6 +19,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { escolherPorCategoria, type Categoria } from "@/lib/auto-categorias";
+import { regraDoCupom } from "@/lib/caption";
 import { tetoDoDia } from "@/lib/fim-de-semana";
 import { usaRotina, lojaRotina, lojasAtrasadas, inicioDaHora, totalDoDia, janelaRotina, horaBrt, gradeProx, MAGALU_SO_CUPOM, type LojaRotina } from "@/lib/rotina";
 import { comPlantao, emPausaPlantao, plantaoHoje } from "@/lib/plantao";
@@ -646,6 +647,44 @@ export function regraCupomMagalu(t: string): { valor: number | null; pct: number
 }
 
 type CupomMagalu = { code: string; valor: number | null; pct: number | null; min: number; em: string };
+// 21/12 (Bruno: "vamos disparar então esses avisos de cupons como a equipe fazia?"). Equipe (export do grupo #5,
+// 11/02 a 16/10): 450 avisos de cupom do ML, 2,8 por dia nos dias com aviso, metade às 9h; o modelo principal (283)
+// junta os códigos do dia num post só, cada um com a regra e o link ("Na lista:"); 103 de 153 dias tiveram 2 listas.
+// Aqui: às 9h e às 13h, os códigos do ML dos canais ainda não postados hoje (mesmo filtro do aviso de cupom: das
+// últimas 3h, válidos, sem esgotado), de 2 a 6 por lista. Com 1 só, segue o aviso avulso de sempre. Os códigos da
+// lista contam como usados no dia (não repetem avulsos). Conta como post do ML na grade da hora.
+async function listaCuponsMl(db: DB, c: AutoCampaign, dayStart: string): Promise<string> {
+  const h = horaBrt();
+  if (h !== 9 && h !== 13) return "fora da hora";
+  const dia = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+  const ref = `lista_cupons_ml_${dia}_${h}`;
+  const { data: ja } = await db.from("offers").select("id").eq("source_ref", ref).limit(1);
+  if (ja?.length) return "já tem";
+  const ids = await escolherPorCategoria(db, "cupons", c, 30, dayStart);
+  if (ids.length < 2) return "poucos";
+  const { data: ofs } = await db.from("offers").select("id, title, extra_text, coupon_code, coupon_meta, platform, affiliate_url, image_url, created_at").in("id", ids);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const ml = ((ofs ?? []) as any[]).filter((o) => (o.coupon_meta?.loja ?? o.platform) === "ml" && !(Array.isArray(o.coupon_meta?.lista) && o.coupon_meta.lista.length) && o.affiliate_url)
+    .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  const codes: string[] = [], regras: string[] = [], links: string[] = [];
+  for (const o of ml) {
+    const cs = (o.coupon_meta?.codes?.length ? o.coupon_meta.codes : o.coupon_code ? [o.coupon_code] : []).map((k: string) => String(k).toUpperCase());
+    for (const k of cs) { if (codes.length >= 6 || codes.includes(k)) continue; codes.push(k); regras.push(regraDoCupom(o)); links.push(o.affiliate_url); }
+  }
+  if (codes.length < 2) return "poucos do ML";
+  const { data: novo, error } = await db.from("offers").insert({
+    source: "auto", source_ref: ref, kind: "cupom", platform: "ml", status: "queued", perfil_id: c.perfil_id,
+    title: "Cupons Mercado Livre", url: links[0], affiliate_url: links[0], image_url: ml.find((o) => o.image_url)?.image_url ?? null,
+    coupon_code: codes[0], coupon_meta: { loja: "ml", codes, regras, links, origem: ml.map((o) => o.id) },
+    expires_at: new Date(Date.now() + 4 * 3600_000).toISOString(),
+  }).select("id").single();
+  if (error || !novo) return "erro: " + (error?.message ?? "sem id");
+  const { data: primeiro } = await db.from("publication_queue").select("position")
+    .in("status", ["pending", "publishing"]).order("position", { ascending: true }).limit(1).maybeSingle();
+  const { error: e2 } = await db.from("publication_queue").insert({ offer_id: novo.id, campaign_ids: [c.id], position: ((primeiro?.position ?? 1) as number) - 1, status: "pending", created_by: null });
+  return e2 ? "erro fila: " + e2.message : "ok";
+}
+
 async function magaluComCupom(db: DB, c: AutoCampaign): Promise<string> {
   const { data: cups } = await db.from("offers").select("coupon_code, coupon_meta, title, extra_text, created_at")
     .eq("kind", "cupom").eq("platform", "magalu").eq("perfil_id", c.perfil_id!)
@@ -865,6 +904,11 @@ export async function autoEnqueueAll(db: DB): Promise<AutoEnqueueResult> {
           }
         }
       }
+    }
+
+    // 21/12 (Bruno: "vamos disparar esses avisos de cupons como a equipe fazia?"): lista de cupons do ML às 9h e às 13h
+    if (cat0 === "geral" && rotina0 && c.perfil_id === PERFIL_MATERNAS && today + pending < c.auto_daily_cap) {
+      if ((await listaCuponsMl(db, c, dayStart)) === "ok") { result.enqueued++; result.skipped.push({ campaign: c.name, reason: "lista de cupons do ML furou a fila" }); }
     }
 
     // 21/12 noite: Magalu na geral só assim, cupom dos canais ligado a um produto permitido (magaluComCupom)
