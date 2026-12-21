@@ -115,15 +115,21 @@ function nicheOk(text, kw) {
   return kw.some((k) => k && n.includes(norm(k)));
 }
 
-function extractCodes(t) {
+// 21/12: em post de PRODUTO, só vale o que o post chama de cupom (rotulado = true). A palavra solta em caixa alta
+// ("BAIXOUUU", "PRECINHO!") virava "Utilize o cupom: BAIXOUUU" nos grupos da Mãe e do Lar.
+function extractCodes(t, rotulado) {
   const codes = [];
-  const lines = t.split("\n");
-  for (const l of lines) {
-    const hint = /cupo[mn]|c[oó]digo|🎟|🏷/i.test(l);
+  const ROTULO = /cupo[mn]|c[oó]digo|🎟|🏷/i;
+  const lines = t.split("\n").map((l) => l.trim()).filter(Boolean);
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    const hint = ROTULO.test(l);
+    if (rotulado && !hint && !(i > 0 && ROTULO.test(lines[i - 1]) && /:\s*\**$/.test(lines[i - 1]))) continue;
     for (const m of l.matchAll(/\b([A-Z0-9]{4,20})\b/g)) {
       const c = m[1];
       if (!/[A-Z]/.test(c) || STOP_CODES.has(c)) continue;
       if (/^\d+$/.test(c)) continue;
+      if (rotulado && (/([AEIOU])\1{2,}/.test(c) || /^B0[A-Z0-9]{8}$/.test(c) || /^\d+(ML|GB|V|KG|G|L|W)$/.test(c))) continue; // BAIXOUUU, código do produto, 300ML
       // código "solto" só conta se a linha fala de cupom ou é só o código
       if (hint || l.replace(/[^\w]/g, "") === c || /^[^\w]*[A-Z0-9]{4,20}[^\w]*$/.test(l.trim())) {
         if (!codes.includes(c)) codes.push(c);
@@ -420,7 +426,7 @@ async function processarPosts(ctx, res, fresh, origem) {
         // post que cita cupom / programe e poupe / Pix / "na tela de pagamento" mostra o preço FINAL, abaixo da página
         // (Pampers R$96,80 com cupom x R$143,88 na página = oferta real). Aí a folga é maior; preço falso (10x) cai igual.
         const comCondicao = /cupo[mn]|programe|poupe|pagamento|carrinho|checkout|\bpix\b|[aà] vista|recorr/i.test(p.text);
-        const codes = extractCodes(p.text);
+        const codes = extractCodes(p.text, true);
         // 18/Nov (Bruno: "não podemos mais ter esse tipo de erro"): o post NUNCA sai mais barato que a loja.
         // Canal posta o preço final com cupom/moedas e o nosso post saía sem o cupom (Pampers R$29,59 x R$53,99).
         // Agora: preço da loja até 3% acima = ok; acima disso o post sai COM O PREÇO DA LOJA (cupom do canal, se
