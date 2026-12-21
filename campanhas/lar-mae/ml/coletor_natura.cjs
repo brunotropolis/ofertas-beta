@@ -29,7 +29,9 @@ async function lerPagina(page, caminho, CONS) {
     return [...document.querySelectorAll('a[href*="/p/"]')].filter((a) => /R\$/.test(a.innerText)).map((a) => {
       let el = a; for (let i = 0; i < 3 && el.parentElement; i++) el = el.parentElement;
       const img = el.querySelector('img'); const href = (a.getAttribute('href') || '').split('?')[0];
-      const precos = (a.innerText.match(/R\$\s*[\d.]+,\d{2}/g) || []).map((p) => num(p.replace(/R\$\s*/, '')));
+      // 21/12: o menor valor do cartão era a PARCELA nos kits (5x de R$ 30,83 num kit de R$ 154,14). Tira a parcela antes de ler.
+      const semParcela = a.innerText.replace(/\d+\s*x\s*(?:de\s*)?(?:sem juros\s*)?(?:de\s*)?R\$\s*[\d.]+,\d{2}/gi, ' ');
+      const precos = (semParcela.match(/R\$\s*[\d.]+,\d{2}/g) || []).map((p) => num(p.replace(/R\$\s*/, '')));
       const desc = (a.innerText.match(/-(\d+)%/) || [])[1];
       return { href, sku: (href.match(/(?:NAT|AVN)BRA-\d+/) || [])[0], titulo: (img?.alt || '').trim(), imagem: (img?.src || '').split('?')[0], de: precos.length > 1 ? Math.max(...precos) : null, por: precos.length ? Math.min(...precos) : null, desconto: desc ? +desc : null };
     }).filter((p) => p.sku && p.titulo && p.por && p.imagem && !vistos.has(p.sku) && vistos.add(p.sku));
@@ -45,6 +47,9 @@ async function lerPagina(page, caminho, CONS) {
     const todos = new Map();
     for (const c of paginas) { const l = await lerPagina(page, c, CONS); console.log(marca, c, l.length, 'produtos'); for (const p of l) if (!todos.has(p.sku)) todos.set(p.sku, p); }
     for (const p of todos.values()) {
+      // trava: preço que não bate com o desconto do cartão não entra (melhor ficar de fora do que sair errado)
+      if (p.de && p.desconto && Math.abs(p.por - p.de * (1 - p.desconto / 100)) > p.de * 0.03) { tot.preco_nao_bate = (tot.preco_nao_bate || 0) + 1; console.log('  preço não bate', p.sku, 'de', p.de, 'por', p.por, p.desconto + '%'); continue; }
+      if (DRY && /^kit|presente/i.test(p.titulo)) console.log('  kit', p.sku, 'de', p.de, 'por', p.por, p.desconto + '%');
       if (!p.de || p.de < p.por * 1.15) { tot.sem_desconto = (tot.sem_desconto || 0) + 1; continue; } // só promoção de verdade (15%+)
       const perfil = CASA.test(p.titulo) ? 'ofertas-lar' : BEBE.test(p.titulo) ? 'ofertas-maternas' : FORA_MAE.test(p.titulo) ? null : 'ofertas-mae';
       if (!perfil) { tot.fora = (tot.fora || 0) + 1; continue; }
