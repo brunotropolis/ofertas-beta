@@ -89,7 +89,12 @@ async function main() {
   try {
     const page = (await browser.pages())[0] || await browser.newPage();
     await page.bringToFront();
-    const cookies = env.ML_COOKIE_MATERNA.split(";").map((s) => s.trim()).filter(Boolean).map((pair) => {
+    // 21/12 (Bruno: "não temos a extensão do chrome?"): o cookie do cofre caiu em 08/12; usa a sessão da conta do Manual
+    // que a extensão guarda no painel (mesma do coletor_ml.cjs desde 10/12). Cofre só se o painel não tiver sessão.
+    let sessao = "";
+    try { const s = await (await fetch("https://app.buscadorgeek.com.br/api/extensao/sessao?perfil=ofertas-maternas&loja=ml", { headers: { "x-extensao-secret": env.EXTENSAO_SECRET } })).json(); sessao = String(s.cookie || ""); } catch (e) { /* cai no cofre */ }
+    console.log(`  sessão: ${sessao ? "painel (extensão)" : "cofre"}`);
+    const cookies = (sessao || env.ML_COOKIE_MATERNA).split(";").map((s) => s.trim()).filter(Boolean).map((pair) => {
       const i = pair.indexOf("="); return { name: pair.slice(0, i), value: pair.slice(i + 1), domain: ".mercadolivre.com.br", path: "/" };
     });
     await page.setCookie(...cookies);

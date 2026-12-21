@@ -20,7 +20,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { escolherPorCategoria, type Categoria } from "@/lib/auto-categorias";
 import { tetoDoDia } from "@/lib/fim-de-semana";
-import { usaRotina, lojaRotina, lojasAtrasadas, inicioDaHora, totalDoDia, janelaRotina, type LojaRotina } from "@/lib/rotina";
+import { usaRotina, lojaRotina, lojasAtrasadas, inicioDaHora, totalDoDia, janelaRotina, MAGALU_SO_CUPOM, type LojaRotina } from "@/lib/rotina";
 import { comPlantao, emPausaPlantao, plantaoHoje } from "@/lib/plantao";
 import { caminhoDaUrl, pedirLeituraMagalu } from "@/lib/magalu";
 import { foraDoPerfil, MARCA_BOA, EQUIP, ALIMENTA, CASA, BELEZA, catDe } from "@/lib/regras-perfil";
@@ -421,6 +421,8 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
       }
     }
     if (o.platform === "magalu" && !magaluFresca.has(skuMagalu(o) ?? "")) return false;
+    // 21/12 (Bruno): na geral das Maternas a Magalu sai só como cupom dos canais; produto solto não sai
+    if (rotina && MAGALU_SO_CUPOM && o.platform === "magalu" && o.kind !== "cupom") return false;
     // 15/Dez (Garimpeira, Bruno: "ajusta no que vamos ganhar mais, corta ou coloca teto no que não converte"):
     // na geral das Maternas, Magalu sai (64 posts em dezembro, R$ 3 de comissão; desde set R$ 318 no total) e
     // Amazon acima de R$ 200 só fralda (desde set nenhuma unidade vendida acima de R$ 200 na Amazon; cadeirinha,
@@ -714,6 +716,7 @@ export async function autoEnqueueAll(db: DB): Promise<AutoEnqueueResult> {
     // cupom que chegou há ≤20 min fura a fila (entra na frente e sai no próximo post), mesmo com o buffer cheio.
     // Só Maternas (geral) e o grupo de Cupons; respeita o teto do dia; o mesmo código nunca sai 2x no dia.
     const cat0 = (c.categoria ?? "geral") as Categoria;
+    const rotina0 = usaRotina(c);
     // Maternas: só de manhã (31/Out); grupo de Cupons: o dia todo; data dupla segue com cupom o dia todo
     // 26/11 (Bruno: cupom da Amazon esgota muito rápido, priorizar): na geral, depois das 11h, cupom fresco da Amazon segue furando
     const cupomTodos = cat0 === "cupons" || (cat0 === "geral" && (brtHour() < 11 || ehDataDupla()));
@@ -721,7 +724,7 @@ export async function autoEnqueueAll(db: DB): Promise<AutoEnqueueResult> {
     if (cupomAgora && today + pending < c.auto_daily_cap && !(maternasGeral1111 && cuponsNaFila >= 2)) {
       const ids = await escolherPorCategoria(db, "cupons", c, cupomTodos ? 2 : 10, dayStart);
       if (ids.length) {
-        let fq = db.from("offers").select("id, created_at").in("id", ids)
+        let fq = db.from("offers").select("id, created_at, platform").in("id", ids)
           .gte("created_at", new Date(Date.now() - 20 * 60_000).toISOString());
         if (!cupomTodos) fq = fq.or("platform.eq.amazon,coupon_meta->>prioridade.eq.true"); // relâmpago Amazon e cupom Natura/Avon também
         const { data: frescos } = await fq;
@@ -729,7 +732,9 @@ export async function autoEnqueueAll(db: DB): Promise<AutoEnqueueResult> {
           .in("status", ["pending", "publishing"]).order("position", { ascending: true }).limit(1).maybeSingle();
         let frente = ((primeiro?.position ?? 1) as number) - 1;
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        for (const f of ((frescos ?? []) as any[]).slice(0, 1)) {
+        // 21/12 (Bruno): Magalu na geral só com o cupom ligado ao produto permitido (#34, a construir); cupom solto
+        // dela não sai (dezembro: CUPOMDIANUTELLA, LU350, INFLU100 em compra alta)
+        for (const f of ((frescos ?? []) as any[]).filter((x) => !(rotina0 && MAGALU_SO_CUPOM && x.platform === "magalu")).slice(0, 1)) {
           const { error } = await db.from("publication_queue").insert({ offer_id: f.id, campaign_ids: [c.id], position: frente--, status: "pending", created_by: null });
           if (!error) {
             if (cat0 === "geral") await db.from("offers").update({ status: "queued" }).eq("id", f.id);
