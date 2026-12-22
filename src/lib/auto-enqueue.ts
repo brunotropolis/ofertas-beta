@@ -18,7 +18,7 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { escolherPorCategoria, type Categoria } from "@/lib/auto-categorias";
+import { escolherPorCategoria, codigoValido, type Categoria } from "@/lib/auto-categorias";
 import { regraDoCupom } from "@/lib/caption";
 import { tetoDoDia } from "@/lib/fim-de-semana";
 import { usaRotina, lojaRotina, lojasAtrasadas, inicioDaHora, totalDoDia, janelaRotina, horaBrt, gradeProx, MAGALU_SO_CUPOM, type LojaRotina } from "@/lib/rotina";
@@ -660,16 +660,34 @@ async function listaCuponsMl(db: DB, c: AutoCampaign, dayStart: string): Promise
   const ref = `lista_cupons_ml_${dia}_${h}`;
   const { data: ja } = await db.from("offers").select("id").eq("source_ref", ref).limit(1);
   if (ja?.length) return "já tem";
-  const ids = await escolherPorCategoria(db, "cupons", c, 30, dayStart);
-  if (ids.length < 2) return "poucos";
-  const { data: ofs } = await db.from("offers").select("id, title, extra_text, coupon_code, coupon_meta, platform, affiliate_url, image_url, created_at").in("id", ids);
+  // 22/12 (Bruno: "quero, manda ver"): a lista é o resumo da equipe (repetia às 9h e 13h os códigos do dia, mesmo os
+  // que já tinham saído avulsos). Junta os códigos válidos do ML das últimas 6h: cupom avulso dos canais e os códigos
+  // da página de cupons (item com código). Fora: código morto/esgotando e cupom vencido. Era: escolherPorCategoria,
+  // que tirava código já usado e olhava 3h (às 9h e 13h de 22/12 sobrou 1 código e a lista não saiu).
+  const { data: ofs } = await db.from("offers").select("id, title, extra_text, coupon_code, coupon_meta, platform, affiliate_url, image_url, created_at, expires_at, source_ref")
+    .eq("perfil_id", c.perfil_id!).eq("kind", "cupom").in("source", ["telegram", "auto", "whatsapp"]).not("affiliate_url", "is", null)
+    .gte("created_at", new Date(Date.now() - 6 * 3600_000).toISOString()).order("created_at", { ascending: false }).limit(200);
+  const MORTO = /esgotad|encerrad|acabou|expirad|n[aã]o (est[aá] )?funciona/i;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const ml = ((ofs ?? []) as any[]).filter((o) => (o.coupon_meta?.loja ?? o.platform) === "ml" && !(Array.isArray(o.coupon_meta?.lista) && o.coupon_meta.lista.length) && o.affiliate_url)
-    .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
-  const codes: string[] = [], regras: string[] = [], links: string[] = [];
+  const ml = ((ofs ?? []) as any[]).filter((o) => (o.coupon_meta?.loja ?? o.platform) === "ml" && !String(o.source_ref ?? "").startsWith("lista_cupons_ml")
+    && !(o.expires_at && new Date(o.expires_at).getTime() < Date.now()));
+  const mortos = new Set<string>();
   for (const o of ml) {
-    const cs = (o.coupon_meta?.codes?.length ? o.coupon_meta.codes : o.coupon_code ? [o.coupon_code] : []).map((k: string) => String(k).toUpperCase());
-    for (const k of cs) { if (codes.length >= 6 || codes.includes(k)) continue; codes.push(k); regras.push(regraDoCupom(o)); links.push(o.affiliate_url); }
+    if (Array.isArray(o.coupon_meta?.lista)) { for (const it of o.coupon_meta.lista) if (it?.codigo && MORTO.test(`${it.aviso ?? ""}`)) mortos.add(String(it.codigo).toUpperCase()); continue; }
+    if (MORTO.test(`${o.title} ${o.extra_text ?? ""} ${o.coupon_meta?.regra ?? ""}`)) for (const k of (o.coupon_meta?.codes?.length ? o.coupon_meta.codes : [o.coupon_code])) if (k) mortos.add(String(k).toUpperCase());
+  }
+  const codes: string[] = [], regras: string[] = [], links: string[] = [];
+  const add = (k: string, regra: string, link: string) => {
+    const code = String(k).toUpperCase();
+    if (codes.length >= 6 || codes.includes(code) || mortos.has(code) || !codigoValido(code)) return;
+    codes.push(code); regras.push(regra); links.push(link);
+  };
+  for (const o of ml) {
+    if (Array.isArray(o.coupon_meta?.lista) && o.coupon_meta.lista.length) {
+      for (const it of o.coupon_meta.lista) if (it?.codigo) add(it.codigo, [it.titulo, it.detalhe].filter(Boolean).join(", "), o.affiliate_url);
+    } else {
+      for (const k of (o.coupon_meta?.codes?.length ? o.coupon_meta.codes : o.coupon_code ? [o.coupon_code] : [])) add(k, regraDoCupom(o), o.affiliate_url);
+    }
   }
   if (codes.length < 2) return "poucos do ML";
   const { data: novo, error } = await db.from("offers").insert({
