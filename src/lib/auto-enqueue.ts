@@ -746,7 +746,7 @@ async function magaluComCupom(db: DB, c: AutoCampaign): Promise<string> {
 async function furarComExclusiva(db: DB, c: AutoCampaign, dayStart: string): Promise<string> {
   const { data: hoje } = await db
     .from("publication_queue")
-    .select("status, created_at, offer:offers(url, title, promo_meta)")
+    .select("status, created_at, published_at, offer:offers(url, affiliate_url, platform, title, promo_meta)")
     .contains("campaign_ids", [c.id])
     .gte("created_at", dayStart)
     .limit(500);
@@ -778,6 +778,20 @@ async function furarComExclusiva(db: DB, c: AutoCampaign, dayStart: string): Pro
     && !(regrasEx?.so_categorias && !categoriaDe(regrasEx, o))
     && !(idProduto(o.url) && ids.has(idProduto(o.url))) && !nomes.has(chaveProduto(o.title)));
   if (!vivos.length) return "sem exclusiva no ar";
+  // 22/12 (pente das 9h46: 5 exclusivas da Amazon furaram a grade e o ML das 8h e 9h ficou sem produto): na rotina a
+  // exclusiva só entra se a loja dela ainda deve post na hora (mesma conta do escolherOfertas)
+  if (usaRotina(c)) {
+    const h0 = inicioDaHora();
+    const naHora = new Map<string, number>();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    for (const r of (hoje ?? []) as any[]) if (r.offer && (r.status === "pending" || r.status === "publishing" || (r.status === "published" && r.published_at >= h0))) {
+      const l = lojaRotina(r.offer); naHora.set(l, (naHora.get(l) ?? 0) + 1);
+    }
+    const livres = lojasAtrasadas(naHora);
+    const cabe = vivos.filter((o) => livres.includes(lojaRotina(o) as LojaRotina));
+    if (!cabe.length) return "exclusiva sem vaga na grade da hora";
+    vivos.splice(0, vivos.length, ...cabe);
+  }
   // janela recém-aberta primeiro (é a "antecipada"), depois maior desconto
   const recem = (o: { promo_meta: { exclusiva: { inicio?: string } } }) => agora - new Date(o.promo_meta.exclusiva.inicio ?? 0).getTime() < 3 * 3600_000 ? 1 : 0;
   vivos.sort((a, b) => recem(b) - recem(a) || desconto(b) - desconto(a));
