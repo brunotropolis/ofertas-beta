@@ -806,6 +806,9 @@ async function furarComExclusiva(db: DB, c: AutoCampaign, dayStart: string): Pro
   // 26/Nov: exclusiva também respeita a regra do perfil e, nas Maternas, só fralda de marca forte (saiu Pom Pom como exclusiva)
   const vivos = ((cands ?? []) as any[]).filter((o) => exclusivaNoAr(o, agora) && !motivoBloqueio(bloqueios, c.perfil_id, o)
     && !foraDoPerfil(c.perfil_id, o.title) && !(c.perfil_id === PERFIL_MATERNAS && isFralda(o.title) && !FRALDA_BOA.test(o.title || ""))
+    // 22/12 (Bruno: "ajusta então"): exclusiva também segue "Amazon acima de R$ 200 só fralda" na geral das Maternas
+    // (saiu bebedouro Britânia de R$ 290 como exclusiva às 13h38)
+    && !(c.perfil_id === PERFIL_MATERNAS && (c.categoria ?? "geral") === "geral" && o.platform === "amazon" && (o.price_current ?? 0) > 200 && !isFralda(o.title || ""))
     && !(regrasEx?.so_categorias && !categoriaDe(regrasEx, o))
     && !(idProduto(o.url) && ids.has(idProduto(o.url))) && !nomes.has(chaveProduto(o.title)));
   if (!vivos.length) return "sem exclusiva no ar";
