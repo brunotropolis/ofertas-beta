@@ -743,6 +743,19 @@ async function magaluComCupom(db: DB, c: AutoCampaign): Promise<string> {
   return "sem cupom";
 }
 
+/** lojas que ainda devem post na hora da rotina (pendentes + publicados desde o início da hora), igual ao escolherOfertas */
+async function lojasLivresNaHora(db: DB, c: AutoCampaign, dayStart: string): Promise<LojaRotina[]> {
+  const { data } = await db.from("publication_queue").select("status, published_at, offer:offers(platform, url, affiliate_url)")
+    .contains("campaign_ids", [c.id]).gte("created_at", dayStart).limit(500);
+  const h0 = inicioDaHora();
+  const naHora = new Map<string, number>();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  for (const r of (data ?? []) as any[]) if (r.offer && (r.status === "pending" || r.status === "publishing" || (r.status === "published" && r.published_at >= h0))) {
+    const l = lojaRotina(r.offer); naHora.set(l, (naHora.get(l) ?? 0) + 1);
+  }
+  return lojasAtrasadas(naHora);
+}
+
 async function furarComExclusiva(db: DB, c: AutoCampaign, dayStart: string): Promise<string> {
   const { data: hoje } = await db
     .from("publication_queue")
@@ -899,7 +912,7 @@ export async function autoEnqueueAll(db: DB): Promise<AutoEnqueueResult> {
     if (cupomAgora && today + pending < c.auto_daily_cap && !(maternasGeral1111 && cuponsNaFila >= 2)) {
       const ids = await escolherPorCategoria(db, "cupons", c, cupomTodos ? 2 : 10, dayStart);
       if (ids.length) {
-        let fq = db.from("offers").select("id, created_at, platform").in("id", ids)
+        let fq = db.from("offers").select("id, created_at, platform, url, affiliate_url").in("id", ids)
           .gte("created_at", new Date(Date.now() - 20 * 60_000).toISOString());
         if (!cupomTodos) fq = fq.or("platform.eq.amazon,coupon_meta->>prioridade.eq.true"); // relâmpago Amazon e cupom Natura/Avon também
         const { data: frescos } = await fq;
@@ -909,7 +922,11 @@ export async function autoEnqueueAll(db: DB): Promise<AutoEnqueueResult> {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         // 21/12 (Bruno): Magalu na geral só com o cupom ligado ao produto permitido (#34, a construir); cupom solto
         // dela não sai (dezembro: CUPOMDIANUTELLA, LU350, INFLU100 em compra alta)
-        for (const f of ((frescos ?? []) as any[]).filter((x) => !(rotina0 && MAGALU_SO_CUPOM && x.platform === "magalu")).slice(0, 1)) {
+        // 22/12 (pente 10h42: cupom da Shopee furou às 10h, hora sem Shopee na grade): na rotina o cupom fresco só fura
+        // se a loja dele ainda deve post na hora
+        const livres = rotina0 ? await lojasLivresNaHora(db, c, dayStart) : null;
+        for (const f of ((frescos ?? []) as any[]).filter((x) => !(rotina0 && MAGALU_SO_CUPOM && x.platform === "magalu")
+          && (!livres || livres.includes(lojaRotina(x) as LojaRotina))).slice(0, 1)) {
           const { error } = await db.from("publication_queue").insert({ offer_id: f.id, campaign_ids: [c.id], position: frente--, status: "pending", created_by: null });
           if (!error) {
             if (cat0 === "geral") await db.from("offers").update({ status: "queued" }).eq("id", f.id);
