@@ -157,6 +157,9 @@ export function codigoValido(c: string): boolean {
   // e mais 3+ letras além dele, ou se é longo (9+) e não é palavra solta conhecida.
   const pedaco = PEDACOS_CODIGO.find((p) => s.includes(p));
   if (pedaco && s.length >= pedaco.length + 3) return true;
+  // 22/12 (pente 16h23): LVMELI (10% acima de R$ 89, 3 canais) caía por ter só 2 letras além de MELI; MELI é pedaço
+  // só de código do ML, então ele vale com 2+
+  if (s.includes("MELI") && s.length >= 6) return true;
   return s.length >= 9;
 }
 // pedaços que aparecem nos códigos reais (medido nos cupons de 12–27/Out)
