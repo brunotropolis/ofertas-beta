@@ -160,11 +160,22 @@ const idProduto = (url: string | null | undefined): string | null => {
   const m = u.match(/\/dp\/([A-Z0-9]{10})/) || u.match(/shopee\.com\.br\/(?:product\/\d+\/|.*-i\.\d+\.)(\d+)/) || u.match(/(MLBU?-?\d{6,})/i);
   return m ? m[1].replace("-", "").toUpperCase() : null;
 };
+// 23/12 (pente das 12h42: piscina Mor MLB12238126 saiu 12h20 e 12h40; 22/12 Pampers G e Desitin): a oferta do coletor do
+// ML guarda o link curto (meli.la), sem o código do produto. Nesse caso o código vem do source_ref.
+export const idOferta = (o: { url?: string | null; source_ref?: string | null }): string | null => {
+  const id = idProduto(o.url);
+  if (id) return id;
+  const r = o.source_ref || "";
+  const m = r.match(/(?:^|_)(MLBU?\d{6,})(?:_|$)/i) || r.match(/amazon_([A-Z0-9]{10})(?:_|$)/);
+  if (m) return m[1].toUpperCase();
+  const tg = r.match(/^tg_ml_(\d{6,})(?:_|$)/);
+  return tg ? "MLB" + tg[1] : null;
+};
 const chaveProduto = (t: string | null) => (t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim().slice(0, 40);
 
 interface Cand {
   id: string; title: string | null; platform: string | null; source: string;
-  kind?: string | null; url?: string | null; affiliate_url?: string | null; discount_pct?: number | null; price_current?: number | null; price_original?: number | null;
+  kind?: string | null; url?: string | null; source_ref?: string | null; affiliate_url?: string | null; discount_pct?: number | null; price_current?: number | null; price_original?: number | null;
   coupon_code?: string | null;
   extra_text?: string | null; promo_meta?: Record<string, unknown> | null;
   geek?: boolean;
@@ -231,7 +242,7 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
   // o que o automático já pôs hoje (publicado + na fila)
   const { data: hoje } = await db
     .from("publication_queue")
-    .select("status, published_at, offer:offers(title, platform, kind, source, url, affiliate_url, campeao, price_current, perfil_id)")
+    .select("status, published_at, offer:offers(title, platform, kind, source, source_ref, url, affiliate_url, campeao, price_current, perfil_id)")
     .is("created_by", null)
     .contains("campaign_ids", [c.id])
     .gte("created_at", dayStart)
@@ -254,7 +265,7 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
   let lojaFiltro: LojaRotina | null = null;
   const daLoja = (o: Cand) => !lojaFiltro || lojaRotina(o) === lojaFiltro;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const feitos = ((hoje ?? []) as any[]).map((r) => r.offer).filter(Boolean) as { title: string | null; platform: string | null; kind?: string | null; source?: string | null; url?: string | null; affiliate_url?: string | null; campeao?: boolean; price_current?: number | null }[];
+  const feitos = ((hoje ?? []) as any[]).map((r) => r.offer).filter(Boolean) as { title: string | null; platform: string | null; kind?: string | null; source?: string | null; url?: string | null; source_ref?: string | null; affiliate_url?: string | null; campeao?: boolean; price_current?: number | null }[];
   let total = feitos.length;
   let nCampeoes = feitos.filter((o) => o.campeao).length;
   let nMlCaro = feitos.filter((o) => ehMlCaro(o as Cand)).length;
@@ -320,12 +331,12 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let nGeek = feitos.filter((o: any) => o.perfil_id === PERFIL_GEEK).length;
   const usados = new Set(feitos.map((o) => chaveProduto(o.title)));
-  const idsUsados = new Set(feitos.map((o) => idProduto(o.url)).filter(Boolean) as string[]);
-  const jaFoi = (o: Cand) => usados.has(chaveProduto(o.title)) || (!!idProduto(o.url) && idsUsados.has(idProduto(o.url)!));
+  const idsUsados = new Set(feitos.map((o) => idOferta(o)).filter(Boolean) as string[]);
+  const jaFoi = (o: Cand) => usados.has(chaveProduto(o.title)) || (!!idOferta(o) && idsUsados.has(idOferta(o)!));
 
   const dupla = ehDataDupla();
   // 26/Nov: extra_text e promo_meta entram pra lista de bloqueio e venda internacional (bloqueados.ts)
-  const campos = "id, title, platform, source, kind, url, affiliate_url, discount_pct, price_current, price_original, coupon_code, extra_text, promo_meta";
+  const campos = "id, title, platform, source, source_ref, kind, url, affiliate_url, discount_pct, price_current, price_original, coupon_code, extra_text, promo_meta";
   const bloqueios = await carregarBloqueios(db);
   const base = () => db.from("offers").select(campos).eq("perfil_id", c.perfil_id!).eq("status", "draft")
     .eq("kind", "produto").not("image_url", "is", null).not("affiliate_url", "is", null);
@@ -578,7 +589,7 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
     if (!o) break;
     escolhidos.push(o);
     usados.add(chaveProduto(o.title));
-    const pid = idProduto(o.url);
+    const pid = idOferta(o);
     if (pid) idsUsados.add(pid);
     if (o.source === "telegram") nTele++; else if (o.source === "auto") nAuto++;
     { const tt = o.title || ""; if (SAUDE.test(tt)) nSaude++; if (LENCO.test(tt)) nLenco++; if (AMAMENTA.test(tt)) nAmamenta++; if (BRINQUEDO.test(tt)) nBrinq++; if (ehGadget(tt)) nGadget++; contaCat(o); if (ehEquip(o)) { nEquip++; const k = tipoEquip(o.title); tiposEquip.set(k, (tiposEquip.get(k) ?? 0) + 1); } if (ehNatura(o)) nNatura++; if (ALIMENTA.test(tt)) nAlimenta++; if (SAUDE_APAR.test(tt)) nSaudeApar++; }
@@ -777,7 +788,7 @@ async function lojasLivresNaHora(db: DB, c: AutoCampaign, dayStart: string): Pro
 async function furarComExclusiva(db: DB, c: AutoCampaign, dayStart: string): Promise<string> {
   const { data: hoje } = await db
     .from("publication_queue")
-    .select("status, created_at, published_at, offer:offers(url, affiliate_url, platform, title, promo_meta)")
+    .select("status, created_at, published_at, offer:offers(url, source_ref, affiliate_url, platform, title, promo_meta)")
     .contains("campaign_ids", [c.id])
     .gte("created_at", dayStart)
     .limit(500);
@@ -789,11 +800,11 @@ async function furarComExclusiva(db: DB, c: AutoCampaign, dayStart: string): Pro
   if (Date.now() - ultima < EXCLUSIVA_GAP_MS) return "intervalo";
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const feitos = ((hoje ?? []) as any[]).map((r) => r.offer).filter(Boolean);
-  const ids = new Set(feitos.map((o) => idProduto(o.url)).filter(Boolean));
+  const ids = new Set(feitos.map((o) => idOferta(o)).filter(Boolean));
   const nomes = new Set(feitos.map((o) => chaveProduto(o.title)));
 
   const { data: cands } = await db.from("offers")
-    .select("id, title, url, platform, price_current, price_original, promo_meta, extra_text")
+    .select("id, title, url, source_ref, platform, price_current, price_original, promo_meta, extra_text")
     .eq("perfil_id", c.perfil_id!).eq("status", "draft").eq("kind", "produto")
     .not("image_url", "is", null).not("affiliate_url", "is", null)
     .not("promo_meta->exclusiva", "is", null)
@@ -810,7 +821,7 @@ async function furarComExclusiva(db: DB, c: AutoCampaign, dayStart: string): Pro
     // (saiu bebedouro Britânia de R$ 290 como exclusiva às 13h38)
     && !(c.perfil_id === PERFIL_MATERNAS && (c.categoria ?? "geral") === "geral" && o.platform === "amazon" && (o.price_current ?? 0) > 200 && !isFralda(o.title || ""))
     && !(regrasEx?.so_categorias && !categoriaDe(regrasEx, o))
-    && !(idProduto(o.url) && ids.has(idProduto(o.url))) && !nomes.has(chaveProduto(o.title)));
+    && !(idOferta(o) && ids.has(idOferta(o))) && !nomes.has(chaveProduto(o.title)));
   if (!vivos.length) return "sem exclusiva no ar";
   // 22/12 (pente das 9h46: 5 exclusivas da Amazon furaram a grade e o ML das 8h e 9h ficou sem produto): na rotina a
   // exclusiva só entra se a loja dela ainda deve post na hora (mesma conta do escolherOfertas)
