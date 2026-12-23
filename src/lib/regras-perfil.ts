@@ -85,6 +85,15 @@ export const NBCAL = /mamadeira|\bbicos?\b|chupeta|f[oó]rmula infantil|f[oó]rm
 const NBCAL_ACESSORIO = /aquecedor|esteriliz|escova|secador|prendedor|porta.?chupeta|suporte|lava.?mamadeira|kit higiene/i;
 export const proibidoNbcal = (t: string) => NBCAL.test(t) && !NBCAL_ACESSORIO.test(t);
 
+// 23/12 (Bruno: "pode por favor"): às 8h30 saiu "Termômetro Infravermelho Culinário" na geral. Fica o de febre e o de
+// banho; sai o de cozinha/alimento sempre, e o de ambiente quando não diz que é de bebê, febre ou banho.
+const TERMO_COZINHA = /culin[aá]ri|cozinha|churrasc|\bcarnes?\b|\bforno\b|confeitar|espeto/i;
+const TERMO_CASA = /aliment|ambiente|higr[oô]metro|umidade|geladeira|freezer|piscina|aqu[aá]rio|industrial|\bvinho/i;
+export function termometroDeCasa(t: string): boolean {
+  if (!/term[oô]metro|higr[oô]metro/i.test(t)) return false;
+  return TERMO_COZINHA.test(t) || (TERMO_CASA.test(t) && !/beb[eê]|\bbaby\b|infantil|febre|corporal|\btesta\b|ouvido|banho|banheira/i.test(t));
+}
+
 export function foraDoPerfil(perfilId: string | null | undefined, titulo: string | null | undefined): string | null {
   const t = titulo || "";
   if (!t) return null;
@@ -95,6 +104,8 @@ export function foraDoPerfil(perfilId: string | null | undefined, titulo: string
       if (CRIANCA_MAIOR.test(t) && !/\b(0|1|2|3) ?(a|\+|meses)/i.test(t)) return "brinquedo de criança maior";
       // 21/12 (revisão da Garimpeira, simulação de 22/12): passavam por "baby"/"talher"/"infantil" no título
       if (/baby ?look|baby ?doll|faqueiro|\bescolar\b|chaveiro|llavero|dry ?fit|\btreino\b|academia|fitness/i.test(t)) return "fora do tema (adulto, escola, cozinha)";
+      if (termometroDeCasa(t)) return "termômetro de cozinha ou de ambiente";
+      if (/retrovisor/i.test(t) && /enfeite|pingente|pendur|ornamento|amuleto|decora[cç]/i.test(t) && !/beb[eê]|\bbaby\b/i.test(t)) return "enfeite de carro";
       if (SINAL_BEBE.test(t)) return null;
       if (GADGET_MAE.test(t)) return null;
       if (ROUPA_ADULTO.test(t)) return "roupa de adulto";
