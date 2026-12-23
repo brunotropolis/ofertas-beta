@@ -1,7 +1,12 @@
 // Levantamento único do Ofertas Maternas (Bruno, 18/12/2026: "tá foda toda hora tu mandar uma resposta diferente").
 // TODO número de venda/comissão que a Garimpeira der sai daqui, com as definições abaixo. Não recalcular na mão.
 //
-// Uso: node scripts/garimpeira/levantamento.mjs [--corte 2026-12-17]
+// Uso: node scripts/garimpeira/levantamento.mjs [--corte 2026-12-17] [--dias]
+//   --dias (Bruno, 23/12: "checar se estamos aumentando os valores diários"): só a tabela dia a dia da grade nova.
+//     GRADE NOVA = 22/12 em diante. ANTES = 01 a 21/12, sem 16/12 (tem resto de
+//     Black e o 12.12 dentro) e SEMANA ANTERIOR = 15 a 21/12, sem 16/12 (base principal). Também contra o mesmo dia de 2025 e a média da equipe.
+//     Dia "aberto" = ontem ou hoje (a venda ainda entra): aparece, mas fica fora da média. Cada rodada guarda a foto do
+//     dia em .saida/valores-dia.json, pra comparar dias com a mesma idade de leitura.
 //   grava scripts/garimpeira/.saida/levantamento.json e imprime as tabelas.
 //
 // DEFINIÇÕES (não mudar sem registrar no 🧭 do diário):
@@ -95,6 +100,36 @@ const grDia = {}; for (const r of etq) if (r.dia >= "2026-12-01" && r.dia <= FIM
 const med = (ds, l) => ds.length ? +(ds.reduce((a, d) => a + grDia[d][l], 0) / ds.length).toFixed(0) : null;
 const dA = Object.keys(grDia).filter((d) => d <= "2026-12-15"), dD = Object.keys(grDia).filter((d) => d >= "2026-12-17").sort();
 const antesDepois = { antes: { ml: med(dA, "ml"), amazon: med(dA, "amazon"), dias: dA.length }, depois: dD.map((d) => ({ dia: d, ml: Math.round(grDia[d].ml), amazon: Math.round(grDia[d].amazon) })) };
+
+// ── dia a dia da grade nova (--dias) ──
+if (process.argv.includes("--dias")) {
+  const GRADE = "2026-12-22", hoje = brt(new Date().toISOString());
+  const dias = []; for (let d = new Date("2026-12-01T12:00:00Z"); d.toISOString().slice(0, 10) <= CORTE; d.setUTCDate(d.getUTCDate() + 1)) dias.push(d.toISOString().slice(0, 10));
+  const p25 = {}; for (const r of plan) if (LOJAS.includes(r.loja)) p25[r.dia] = (p25[r.dia] || 0) + (+r.comissao || 0);
+  const L = dias.map((d) => { const x = { dia: d }; for (const l of LOJAS) x[l] = +(l === "amazon" ? +(amzDia[d]?.comissao || 0) : (porDiaTudo(l, d))).toFixed(2);
+    x.total = +LOJAS.reduce((a, l) => a + x[l], 0).toFixed(2);
+    const g = etq.filter((r) => r.dia === d && ["ml", "amazon"].includes(r.fonte) && (/^mrnof/.test(r.tag) || r.tag === "asofertasmaternas"));
+    x.grupos = +g.reduce((a, r) => a + (+r.comissao || 0), 0).toFixed(2); x.itens = sales.filter((r) => brt(r.sold_at) === d).reduce((a, r) => a + (+r.units || 1), 0) + (+(amzDia[d]?.vendas || 0));
+    x.ano2025 = p25["2025" + d.slice(4)] ?? null; x.semAmazon = !amzDia[d]; x.aberto = d >= anteontemMais1(hoje); return x; });
+  function anteontemMais1(h) { return new Date(new Date(h + "T12:00:00Z").getTime() - 864e5).toISOString().slice(0, 10); }
+  function porDiaTudo(l, d) { return sales.filter((r) => r.source === l && brt(r.sold_at) === d).reduce((a, r) => a + (+r.commission || 0), 0); }
+  const m = (ls, k) => { const v = ls.map((x) => x[k]).filter((x) => x != null); return v.length ? Math.round(v.reduce((a, x) => a + x, 0) / v.length) : null; };
+  const antes = L.filter((x) => x.dia < GRADE && x.dia !== "2026-12-16"), semana = antes.filter((x) => x.dia >= "2026-12-15"), nova = L.filter((x) => x.dia >= GRADE), fechados = nova.filter((x) => !x.aberto && !x.semAmazon);
+  const sem = (d) => ["dom", "seg", "ter", "qua", "qui", "sex", "sab"][new Date(d + "T12:00:00Z").getUTCDay()];
+  const eq = Math.round(LOJAS.reduce((a, l) => a + (media(l, EQUIPE) || 0), 0));
+  console.log(`VALOR POR DIA · comissão em R$ · leitura ${new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 16).replace("T", " ")}`);
+  console.log("dia         ML   Amazon Shopee Natura Magalu | TOTAL | só grupos | itens | mesmo dia 2025");
+  for (const x of L.filter((x) => x.dia >= "2026-12-14")) console.log(`${x.dia.slice(8)}/${x.dia.slice(5, 7)} ${sem(x.dia)}`, ...LOJAS.map((l) => String(Math.round(x[l])).padStart(6)), "|", String(Math.round(x.total)).padStart(5), "|", String(Math.round(x.grupos)).padStart(9), "|", String(x.itens).padStart(5), "|", String(x.ano2025 == null ? "-" : Math.round(x.ano2025)).padStart(6), x.dia >= GRADE ? "GRADE NOVA" : "", x.semAmazon ? "SEM LEITURA DA AMAZON" : x.aberto ? "(aberto, ainda sobe)" : "");
+  const v = (ls) => `total ${m(ls, "total")} · grupos ${m(ls, "grupos")} · itens ${m(ls, "itens")}`;
+  console.log(`\nMÉDIA POR DIA\nantes (01 a 21/12, sem 16/12, ${antes.length} dias): ${v(antes)}\nsemana anterior (15 a 21/12, sem 16/12, ${semana.length} dias, sem Black nem 12.12): ${v(semana)}\ngrade nova, dias fechados (${fechados.length}): ${fechados.length ? v(fechados) + ` · mesmos dias de 2025 ${m(fechados, "ano2025")}` : "nenhum ainda"}\nequipe (mar a ago/26): total ${eq}`);
+  const arq = new URL("./.saida/valores-dia.json", import.meta.url); fs.mkdirSync(new URL("./.saida/", import.meta.url), { recursive: true });
+  let fotos = {}; try { fotos = JSON.parse(fs.readFileSync(arq, "utf8")); } catch { /* 1ª vez */ }
+  fotos[hoje] = L.filter((x) => x.dia >= "2026-12-14").map(({ dia, total, grupos, itens }) => ({ dia, total, grupos, itens }));
+  fs.writeFileSync(arq, JSON.stringify(fotos, null, 1));
+  const idade1 = Object.entries(fotos).map(([h, ls]) => { const o = anteontemMais1(h), x = ls.find((y) => y.dia === o); return x ? `${o.slice(8)}/12: ${Math.round(x.total)}` : null; }).filter(Boolean);
+  console.log("Foto do dia seguinte (todos com 1 dia de leitura, dá pra comparar entre si): " + idade1.join(" · "));
+  process.exit(0);
+}
 
 const out = { gerado: new Date().toISOString(), corte: CORTE, definicoes: "ver cabeçalho do levantamento.mjs", tabela, bases, grupos, antesDepois };
 fs.mkdirSync(new URL("./.saida/", import.meta.url), { recursive: true });
