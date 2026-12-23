@@ -900,6 +900,13 @@ async function destravarPresos(db: DB) {
   }
 }
 
+/** 23/12: o relógio roda a cada minuto e um post pode levar mais que isso até o 1º envio (confere preço, link,
+ *  escreve a legenda). Nesse meio-tempo o campaignIsDue ainda não via nada e a rodada seguinte soltava outro post
+ *  junto (10 pares em 178 posts desde 21/12). Agora cada campanha só trabalha um post por vez.
+ *  Fica na memória de propósito: se o processo cai no meio (deploy), a trava some junto e a fila não para. */
+const emEnvio = new Map<string, number>();
+const TRAVA_MAX_MS = 20 * 60_000; // envio pendurado não segura a campanha pra sempre
+
 export async function tickAll(db: DB): Promise<TickResult> {
   const result: TickResult = { campaigns_checked: 0, campaigns_due: 0, publications: 0, errors: [] };
 
@@ -914,6 +921,9 @@ export async function tickAll(db: DB): Promise<TickResult> {
   await destravarPresos(db);
 
   for (const campaign of camps) {
+    if (Date.now() - (emEnvio.get(campaign.id) ?? 0) < TRAVA_MAX_MS) continue; // outra rodada está com ela
+    const minha = Date.now();
+    emEnvio.set(campaign.id, minha);
     try {
       if (ehDia1111() && campaign.perfil_id === PERFIL_GEEK) continue; // 11/11: nada no Brunotropolis (Bruno, 10/Nov)
       const fora = foraDaJanela(campaign);
@@ -958,6 +968,8 @@ export async function tickAll(db: DB): Promise<TickResult> {
       }
     } catch (err) {
       result.errors.push(`campaign ${campaign.name}: ${err}`);
+    } finally {
+      if (emEnvio.get(campaign.id) === minha) emEnvio.delete(campaign.id);
     }
   }
 
