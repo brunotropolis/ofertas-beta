@@ -122,6 +122,12 @@ if (process.argv.includes("--dias")) {
   for (const x of L.filter((x) => x.dia >= "2026-12-14")) console.log(`${x.dia.slice(8)}/${x.dia.slice(5, 7)} ${sem(x.dia)}`, ...LOJAS.map((l) => String(Math.round(x[l])).padStart(6)), "|", String(Math.round(x.total)).padStart(5), "|", String(Math.round(x.grupos)).padStart(9), "|", String(x.itens).padStart(5), "|", String(x.ano2025 == null ? "-" : Math.round(x.ano2025)).padStart(6), x.dia >= GRADE ? "GRADE NOVA" : "", x.semAmazon ? "SEM LEITURA DA AMAZON" : x.aberto ? "(aberto, ainda sobe)" : "");
   const v = (ls) => `total ${m(ls, "total")} · grupos ${m(ls, "grupos")} · itens ${m(ls, "itens")}`;
   console.log(`\nMÉDIA POR DIA\nantes (01 a 21/12, sem 16/12, ${antes.length} dias): ${v(antes)}\nsemana anterior (15 a 21/12, sem 16/12, ${semana.length} dias, sem Black nem 12.12): ${v(semana)}\ngrade nova, dias fechados (${fechados.length}): ${fechados.length ? v(fechados) + ` · mesmos dias de 2025 ${m(fechados, "ano2025")}` : "nenhum ainda"}\nequipe (mar a ago/26): total ${eq}`);
+  // 23/12 (Bruno: "coloca também a média de dezembro de 2025 na conta por causa do período entre natal e ano novo"): conta inteira
+  const m25 = (i, f) => { const v = Object.entries(p25).filter(([d]) => d >= `2025-12-${i}` && d <= `2025-12-${f}`).map(([, x]) => x), n = +f - +i + 1; return `${Math.round(v.reduce((a, x) => a + x, 0) / n)}${v.length < n ? ` (${n - v.length} dias sem dado contam zero)` : ""}`; };
+  console.log(`DEZEMBRO DE 2025 (só total): mês inteiro ${m25("01", "31")} · 01 a 21 ${m25("01", "21")} · 22 a 31 ${m25("22", "31")} · entre Natal e Ano Novo (26 a 31) ${m25("26", "31")}`);
+  const pct = (x, y) => (y ? Math.round((x / y) * 100) + "%" : "-");
+  const ate = fechados.length ? fechados : null;
+  console.log(`DE CADA R$ 100 DE 2025, QUANTO FAZEMOS: antes (01 a 21/12) ${pct(m(antes, "total"), m(antes, "ano2025"))} · semana anterior ${pct(m(semana, "total"), m(semana, "ano2025"))} · grade nova ${ate ? pct(m(ate, "total"), m(ate, "ano2025")) + ` (${ate.length} dias fechados)` : "nenhum dia fechado"}. Mesmos dias dos dois anos: subiu = melhorou mesmo com o Natal.`);
   const arq = new URL("./.saida/valores-dia.json", import.meta.url); fs.mkdirSync(new URL("./.saida/", import.meta.url), { recursive: true });
   let fotos = {}; try { fotos = JSON.parse(fs.readFileSync(arq, "utf8")); } catch { /* 1ª vez */ }
   fotos[hoje] = L.filter((x) => x.dia >= "2026-12-14").map(({ dia, total, grupos, itens }) => ({ dia, total, grupos, itens }));
