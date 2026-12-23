@@ -451,10 +451,12 @@ export function buildCouponCaption(offer: CaptionOffer): string {
   const cm = offer.coupon_meta as { codes?: string[]; regras?: string[]; links?: string[]; loja?: string } | null | undefined;
   if (cm?.links?.length && cm.codes?.length === cm.links.length) {
     const lj = LOJA[cm.loja || offer.platform || ""] || "";
-    const umLink = new Set(cm.links).size === 1; // link igual pra todos (página de ofertas da conta): sai 1 vez no fim
+    // link igual pra todos (página de ofertas da conta): sai 1 vez no fim. 23/12: é o link do post (já curto e com a
+    // etiqueta da campanha), não o de cm.links; com o longo a WAHA recusou a lista das 9h em 191 de 193 grupos
+    const umLink = new Set(cm.links).size === 1;
     return semLinkDeCanal([`*🟡CUPOM ${lj.toUpperCase()} 🟡*`,
       cm.codes.map((c, i) => [`🎟️ *${c}*`, cm.regras?.[i], umLink ? null : `Na lista: ${cm.links![i]}`].filter(Boolean).join("\n")).join("\n\n"),
-      AVISO_CUPOM, umLink ? `👉 Aplique o cupom no pagamento e compre pelo nosso link:\n${cm.links[0]}` : null].filter(Boolean).join("\n\n"));
+      AVISO_CUPOM, umLink ? `👉 Aplique o cupom no pagamento e compre pelo nosso link:\n${offer.affiliate_url || cm.links[0]}` : null].filter(Boolean).join("\n\n"));
   }
   const loja = LOJA[offer.coupon_meta?.loja || offer.platform || ""] || "";
   const codes = offer.coupon_meta?.codes?.length ? offer.coupon_meta.codes : offer.coupon_code ? [offer.coupon_code] : [];

@@ -271,6 +271,8 @@ async function sendCardWaha(perfil: PerfilWaha, chatId: string, text: string, of
       // 30/11 (Bruno): miniatura só com o preço atual, sem o "de R$ X" (o preço original às vezes vem errado)
       : offer.price_current != null ? `💰 ${moneyBRL(offer.price_current)}` : priceLine(offer)),
   };
+  // 23/12: a WAHA recusa o card se o link do preview não está no texto; nesse caso usa o 1º link que está no texto
+  if (url && !text.includes(url)) preview.url = text.match(/https?:\/\/\S+/)?.[0] ?? url;
   // nunca a imagem de post do Telegram (telesco.pe) — vem com a marca do canal de origem (10/Out)
   if (offer.image_url && !/telesco.pe|telegram.org/i.test(offer.image_url)) preview.image = { url: offer.image_url };
 
