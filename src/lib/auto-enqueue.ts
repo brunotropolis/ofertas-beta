@@ -19,7 +19,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { escolherPorCategoria, codigoValido, type Categoria } from "@/lib/auto-categorias";
-import { regraDoCupom } from "@/lib/caption";
+import { regraDoCodigo } from "@/lib/caption";
 import { tetoDoDia } from "@/lib/fim-de-semana";
 import { usaRotina, lojaRotina, lojasAtrasadas, inicioDaHora, totalDoDia, janelaRotina, horaBrt, gradeProx, MAGALU_SO_CUPOM, type LojaRotina } from "@/lib/rotina";
 import { comPlantao, emPausaPlantao, plantaoHoje } from "@/lib/plantao";
@@ -690,14 +690,17 @@ async function listaCuponsMl(db: DB, c: AutoCampaign, dayStart: string): Promise
   const codes: string[] = [], regras: string[] = [], links: string[] = [];
   const add = (k: string, regra: string, link: string) => {
     const code = String(k).toUpperCase();
-    if (codes.length >= 6 || codes.includes(code) || mortos.has(code) || !codigoValido(code)) return;
+    // código já na lista sem regra certa: aproveita a de outro canal
+    const j = codes.indexOf(code);
+    if (j >= 0 && !regras[j] && regra) regras[j] = regra;
+    if (codes.length >= 6 || j >= 0 || mortos.has(code) || !codigoValido(code)) return;
     codes.push(code); regras.push(regra); links.push(link);
   };
   for (const o of ml) {
     if (Array.isArray(o.coupon_meta?.lista) && o.coupon_meta.lista.length) {
       for (const it of o.coupon_meta.lista) if (it?.codigo) add(it.codigo, [it.titulo, it.detalhe].filter(Boolean).join(", "), o.affiliate_url);
     } else {
-      for (const k of (o.coupon_meta?.codes?.length ? o.coupon_meta.codes : o.coupon_code ? [o.coupon_code] : [])) add(k, regraDoCupom(o), o.affiliate_url);
+      for (const k of (o.coupon_meta?.codes?.length ? o.coupon_meta.codes : o.coupon_code ? [o.coupon_code] : [])) add(k, regraDoCodigo(o, k), o.affiliate_url);
     }
   }
   if (codes.length < 2) return "poucos do ML";

@@ -442,6 +442,23 @@ export function regraDoCupom(offer: CaptionOffer): string {
     .filter((l) => l && !/^cupom\b/i.test(l) && /\d/.test(l))[0] ?? "";
 }
 
+/**
+ * Regra de UM código quando o post do canal traz vários. 23/12: a lista das 13h saiu com AQUITEMCUPOM22 "25% OFF"
+ * (era 22%), porque todos os códigos levavam a 1ª regra do post. Ordem: linha que cita o código; posição, quando há
+ * uma regra por código; regra única. Sem certeza, vazio (sai só o código, nunca a regra de outro).
+ */
+export function regraDoCodigo(offer: CaptionOffer, code: string): string {
+  const codes = (offer.coupon_meta?.codes?.length ? offer.coupon_meta.codes : offer.coupon_code ? [offer.coupon_code] : []).map((c) => c.toUpperCase());
+  const alvo = code.toUpperCase();
+  const linhas = (offer.coupon_meta?.regra || offer.extra_text || "").split("\n").filter((l) => /\d\s*%|R\$\s*\d/i.test(l));
+  const limpa = (l: string) => regraDoCupom({ ...offer, coupon_code: alvo, coupon_meta: { ...(offer.coupon_meta ?? {}), codes: [alvo], regra: l } } as CaptionOffer);
+  const propria = linhas.find((l) => new RegExp(`\\b${alvo}\\b`, "i").test(l));
+  if (propria) return limpa(propria);
+  if (linhas.length === codes.length && codes.includes(alvo)) return limpa(linhas[codes.indexOf(alvo)]);
+  const unicas = [...new Set(linhas.map(limpa).filter(Boolean))];
+  return unicas.length === 1 ? unicas[0] : "";
+}
+
 /** Post de CUPOM (sem IA), no formato do grupo. */
 export function buildCouponCaption(offer: CaptionOffer): string {
   const lista = (offer.coupon_meta as { lista?: CupomLista[] } | null | undefined)?.lista;
