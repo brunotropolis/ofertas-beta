@@ -17,7 +17,7 @@ export interface CupomDia {
   cond: "full" | "oficial" | null; // cupom restrito a entregas Full / lojas oficiais
 }
 
-const CATEGORIA = /selecionad|itens|categoria|produtos? |moda|beleza|casa|decor|brinq|crian|eletr|celular|pet|mercado\b|supermercado|livro|games?|esporte|ferrament|autom|bebidas?|primeira compra|novos? usu[aá]rios?|app\b/i;
+const CATEGORIA = /selecionad|itens|categoria|produtos? |moda|beleza|casa|decor|brinq|crian|eletr|celular|pet|mercado\b|supermercado|livro|games?|esporte|ferrament|autom|bebidas?|jogos|ver[aã]o|primeira compra|novos? usu[aá]rios?|app\b/i;
 const money = (s: string) => parseFloat(s.replace(/\./g, "").replace(",", "."));
 
 const brl = (n: number) => "R$" + (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ","));
@@ -26,7 +26,9 @@ function parseRegra(line: string): Omit<CupomDia, "loja" | "code"> | null {
   const cond: CupomDia["cond"] = /\bfull\b/i.test(line) ? "full" : /lojas? oficia/i.test(line) ? "oficial" : null;
   if (CATEGORIA.test(line.replace(/lojas? oficia\w*|entregas? full/gi, ""))) return null;
   const min = line.match(/(?:acima de|em compras? (?:acima|a partir) de|a partir de|\bem)\s*R\$\s*([\d.]+(?:,\d{1,2})?)/i);
-  const fixo = line.match(/R\$\s*([\d.]+(?:,\d{1,2})?)\s*(?:de\s*)?OFF/i);
+  // 24/12: os canais também escrevem "R$40 acima de R$399", sem o OFF (MELI8W, OXMELI, MELI5L nunca eram lidos)
+  const fixo = line.match(/R\$\s*([\d.]+(?:,\d{1,2})?)\s*(?:de\s*)?OFF/i)
+    ?? line.match(/R\$\s*([\d.]+(?:,\d{1,2})?)\s*(?=(?:acima|a partir) de|em compras? (?:acima|a partir))/i);
   const pct = line.match(/(\d{1,2})\s*%\s*(?:de\s*)?(?:OFF|desconto)/i);
   const max = line.match(/(?:m[aá]x(?:imo)?\.?|limit(?:e|ado)(?: a)?(?: de)?)\s*R\$\s*([\d.]+(?:,\d{1,2})?)/i);
   if (!min || (!fixo && !pct)) return null;
@@ -50,18 +52,30 @@ export async function loadCuponsDoDia(db: SupabaseClient): Promise<CupomDia[]> {
     .gte("created_at", since)
     .order("created_at", { ascending: false })
     .limit(200);
+  // 24/12: um canal diz a categoria ("15% OFF acima de R$159, limite R$40 (Beleza)") e outro repete o mesmo cupom sem
+  // dizer (1MELIW). Benefício que alguém marcou como de categoria não entra como cupom de loja inteira.
+  const benef = (l: string) => { const n = [...l.matchAll(/(\d{1,2})\s*%|R\$\s*([\d.]+)/g)].map((m) => (m[1] ? m[1] + "%" : m[2].replace(/\./g, ""))); return n.length >= 3 ? n.join("|") : null; };
+  const deCategoria = new Set<string>();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  for (const o of (data ?? []) as any[]) for (const l of String(o.coupon_meta?.regra || o.extra_text || "").split("\n")) {
+    const b = CATEGORIA.test(l.replace(/lojas? oficia\w*|entregas? full/gi, "")) ? benef(l) : null;
+    if (b) deCategoria.add(`${o.platform}:${b}`);
+  }
   const out = new Map<string, CupomDia>();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   for (const o of (data ?? []) as any[]) {
     // 21/12 (Garimpeira, Bruno: "se o cupom estiver vencido não sai"): código geral da Shopee só até 6h depois do canal.
     // Medido em dezembro: 23 de 49 posts da Shopee levaram código de mais de 6h, quando a maioria já tinha sumido.
-    if (o.platform === "shopee" && Date.now() - new Date(o.created_at).getTime() > 6 * 3600_000) continue;
+    // 24/12 (Bruno: "pode limitar sim"): o mesmo limite pro Mercado Livre, que usava código de até 24h.
+    if (Date.now() - new Date(o.created_at).getTime() > 6 * 3600_000) continue;
     const codes: string[] = o.coupon_meta?.codes?.length ? o.coupon_meta.codes : o.coupon_code ? [o.coupon_code] : [];
     const lines: string[] = String(o.coupon_meta?.regra || o.extra_text || "").split("\n").map((l: string) => l.trim()).filter(Boolean);
     codes.forEach((code, i) => {
       if (out.has(`${o.platform}:${code}`)) return;
       // regra do código: mesma posição quando bate 1:1; senão a linha que cita o código; senão (1 código) a 1ª regra válida
       const own = lines.find((l) => l.includes(code)) || (lines.length === codes.length ? lines[i] : codes.length === 1 ? lines.find((l) => parseRegra(l)) : undefined);
+      const bn = own ? benef(own.replace(code, "")) : null;
+      if (bn && deCategoria.has(`${o.platform}:${bn}`)) return;
       const r = own ? parseRegra(own.replace(code, "")) : null;
       if (!r) return;
       // restrição também pelo nome do código (o canal nem sempre escreve "entregas Full"/"lojas oficiais")

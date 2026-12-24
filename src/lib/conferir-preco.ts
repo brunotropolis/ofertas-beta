@@ -40,7 +40,6 @@ const UA = {
   "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36",
   "accept-language": "pt-BR,pt;q=0.9",
 };
-const TOLERANCIA = 1.03; // até 3% acima conta como "mesmo preço" (arredondamento, frete de centavos)
 const VARIACAO_MAX = 2.5; // Shopee: maior variação / menor acima disso = preço de isca
 const TETO_SUBIDA = 1.25; // acima disso a oferta acabou
 const ML_FRESCO_MS = 12 * 3600_000;
@@ -88,14 +87,37 @@ async function precoShopee(o: OfertaPreco): Promise<{ achou: boolean; preco: num
 
 /** preço do ML pela página do produto: og:title "... - R$ 48,90" ou itemprop="price" */
 export async function precoML(url: string): Promise<number | null> {
+  return (await lerML(url)).preco;
+}
+
+/**
+ * 24/12: cupom do próprio anúncio ("R$ 100 OFF com Cupom") na página do nosso link. Só o do produto do post: ele é o
+ * primeiro cartão e vem marcado card-featured; os outros cartões da página são recomendações, com cupom de outro produto.
+ */
+export function cupomDoAnuncioML(t: string): { texto: string; incluso: boolean } | null {
+  const i = t.indexOf('"polycards":[{');
+  if (i < 0) return null;
+  const a = t.indexOf('"unique_id"', i);
+  const fins = [t.indexOf('"unique_id"', a + 11), t.indexOf('"recommendations":{', i)].filter((x) => x > 0);
+  const card = t.slice(i, fins.length ? Math.min(...fins) : i + 6000);
+  if (a < 0 || !card.includes("card-featured")) return null;
+  const pct = card.match(/"text":"(\d{1,2})% OFF com Cupom"/i);
+  // "discount_label" = o preço mostrado já está com o cupom; em "promotions" o desconto ainda vai sair do preço
+  if (pct) return { texto: `${pct[1]}% OFF`, incluso: card.includes(`"discount_label":{"text":"${pct[1]}% OFF com Cupom"`) };
+  const val = card.match(/"text":"\{(\w+)\} OFF com Cupom","values":\[\{"key":"\1","type":"price","price":\{"value":([\d.]+)/i);
+  return val && Number(val[2]) > 0 ? { texto: `R$ ${Number(val[2]).toFixed(2).replace(/\.00$/, "").replace(".", ",")} OFF`, incluso: false } : null;
+}
+
+async function lerML(url: string): Promise<{ preco: number | null; cupom: { texto: string; incluso: boolean } | null }> {
   const r = await fetch(url.split("#")[0], { headers: UA, redirect: "follow", signal: AbortSignal.timeout(10000) });
-  if (/account-verification|captcha|login/.test(r.url)) return null;
+  if (/account-verification|captcha|login/.test(r.url)) return { preco: null, cupom: null };
   const t = await r.text();
+  const cupom = cupomDoAnuncioML(t);
   const og = t.match(/og:title"\s+content="[^"]*?- R\$ ([\d.]+(?:,\d{1,2})?)"/);
-  if (og) return brl(og[1]);
+  if (og) return { preco: brl(og[1]), cupom };
   const ip = t.match(/itemprop="price"\s+content="([\d.]+)"/);
-  if (ip) return Number(ip[1]);
-  return null;
+  if (ip) return { preco: Number(ip[1]), cupom };
+  return { preco: null, cupom };
 }
 
 let tokAmazon: { t: string; ate: number } | null = null;
@@ -130,12 +152,6 @@ export function asinDaOferta(o: OfertaPreco): string | null {
 // meli.la (nosso link) abre a página/vitrine com o produto e o og:title traz o preço
 function urlProdutoML(o: OfertaPreco): string | null {
   return [o.url, o.affiliate_url].find((u) => u && /meli\.la|mercadolivre\.com\.br/.test(u)) ?? null;
-}
-
-/** cupom do próprio anúncio do ML ("20% OFF com Cupom") explica o post abaixo da página */
-function fatorCupomAnuncio(o: OfertaPreco): number {
-  const p = o.promo_meta?.cupom_anuncio?.match(/(\d{1,2})\s*%/);
-  return p ? 1 / (1 - Number(p[1]) / 100) : 1;
 }
 
 export async function conferirPrecoAntesDePostar(db: DB, o: OfertaPreco): Promise<ResultadoConferencia> {
@@ -181,7 +197,16 @@ export async function conferirPrecoAntesDePostar(db: DB, o: OfertaPreco): Promis
       loja = a?.preco ?? null;
     } else {
       const u = urlProdutoML(o);
-      loja = u ? await precoML(u) : null;
+      const m = u ? await lerML(u) : { preco: null, cupom: null };
+      loja = m.preco;
+      // o cupom lido agora manda (o guardado pode ter acabado); cupom_lido_ml fica gravado como prova da leitura
+      if (loja != null) {
+        const { cupom_anuncio: _velho, ...resto } = (o.promo_meta ?? {}) as Record<string, unknown>;
+        void _velho;
+        const lido = { ...resto, cupom_lido_ml: { cupom: m.cupom, em: new Date().toISOString() } };
+        await db.from("offers").update({ promo_meta: lido }).eq("id", o.id);
+        o.promo_meta = (m.cupom ? { ...lido, cupom_anuncio: m.cupom.texto, cupom_a_mais: !m.cupom.incluso } : lido) as OfertaPreco["promo_meta"];
+      }
     }
   } catch (e) {
     loja = null;
@@ -197,17 +222,13 @@ export async function conferirPrecoAntesDePostar(db: DB, o: OfertaPreco): Promis
   }
 
   if (antes != null && antes > 0) {
-    const fator = plat === "ml" ? fatorCupomAnuncio(o) : 1;
+    // 24/12: o preço do ML é o que a página mostra agora; o cupom do anúncio vai na legenda
     // preço idêntico (centavo a centavo) = confere; qualquer outra diferença vira o preço exato da loja
     if (Math.abs(loja - antes) < 0.01) {
       return { ok: true, loja, antes, mudou: false, motivo: "preço confere" };
     }
-    if (loja > antes * TETO_SUBIDA * fator) {
+    if (loja > antes * TETO_SUBIDA) {
       return { ok: false, loja, antes, motivo: `preço subiu na loja (post R$ ${antes} x loja R$ ${loja})` };
-    }
-    if (fator > 1 && loja > antes * TOLERANCIA && loja <= antes * TOLERANCIA * fator) {
-      // diferença explicada pelo cupom do anúncio do ML: mantém o preço com cupom
-      return { ok: true, loja, antes, mudou: false, motivo: "confere com o cupom do anúncio" };
     }
   }
 

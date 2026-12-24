@@ -93,6 +93,12 @@ const TETO_LENCO = 0.05;
 const LENCO = /len[çc]os? umedecid|toalhas? umedecid/i;
 const TETO_AMAMENTA = 0.06;
 const AMAMENTA = /mamadeira|bomba (de |tira )|tira ?leite|extrator|amamenta|chupeta|mordedor|copo de transi|prato|potinho|babador|cadeira de alimenta/i;
+// 24/12 (Bruno: "pode corrigir tudo"): prato, copo, babador, cadeirão e mordedor gastavam o teto da amamentação e quase
+// não saíam (alimentação: 3% dos posts, equipe 10%). Na rotina contam na família deles (campaigns.regras); amamentação
+// até 3% (equipe 2%) e brinquedo até 6% (equipe 5%), sobre o dia planejado.
+const NAO_AMAMENTA = /mordedor|copo de transi|prato|potinho|babador|cadeira de alimenta/i;
+const TETO_AMAMENTA_ROTINA = 0.03;
+const TETO_BRINQUEDO_ROTINA = 0.06;
 const TETO_BRINQUEDO = 0.04;
 const BRINQUEDO = /brinquedo|pel[uú]cia|chocalho|boneca|blocos|m[oó]bile|montessori|quebra-?cabe/i;
 // 12/Nov (Bruno: "pelo menos umas 3x por dia... eletrodomésticos, eletrônicos ou coisas pra maternidade, tipo babá
@@ -295,7 +301,8 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
   let magalus = feitos.filter((o) => o.platform === "magalu").length;
   let nSaude = feitos.filter((o) => SAUDE.test(o.title || "")).length;
   let nLenco = feitos.filter((o) => LENCO.test(o.title || "")).length;
-  let nAmamenta = feitos.filter((o) => AMAMENTA.test(o.title || "")).length;
+  const ehAmamenta = (tt: string) => AMAMENTA.test(tt) && !(rotina && NAO_AMAMENTA.test(tt) && !/amamenta|mamadeira|chupeta|bomba/i.test(tt));
+  let nAmamenta = feitos.filter((o) => ehAmamenta(o.title || "")).length;
   let nBrinq = feitos.filter((o) => BRINQUEDO.test(o.title || "")).length;
   let nGadget = feitos.filter((o) => ehGadget(o.title)).length;
   let nEquip = feitos.filter((o) => ehEquip(o)).length;
@@ -452,8 +459,9 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
     // 21/12 rotina: o teto de fralda conta sobre o dia planejado (a equipe concentrava fralda às 8h: 69% dos posts da hora,
     // 22% do dia); contado sobre o que já saiu, travava na 2ª fralda da manhã
     if (isFralda(tt) && (!FRALDA_BOA.test(tt) || fraldas / (rotina ? Math.max(t, totalDoDia()) : t) >= TETO_FRALDA)) return false;
-    if (AMAMENTA.test(tt) && !ehGadget(tt) && nAmamenta / t >= TETO_AMAMENTA) return false;
-    if (BRINQUEDO.test(tt) && nBrinq / t >= TETO_BRINQUEDO) return false;
+    const noDia = rotina ? Math.max(t, totalDoDia()) : t;
+    if (ehAmamenta(tt) && !ehGadget(tt) && nAmamenta / noDia >= (rotina ? TETO_AMAMENTA_ROTINA : TETO_AMAMENTA)) return false;
+    if (BRINQUEDO.test(tt) && nBrinq / noDia >= (rotina ? TETO_BRINQUEDO_ROTINA : TETO_BRINQUEDO)) return false;
     // 26/Nov: no Mãe, sem marca conhecida abaixo de R$ 20 fica de fora (pincel descartável, pomada sem marca...)
     if (R && o.kind !== "cupom") {
       if (foraDasRegras(R, o)) return false; // palavras proibidas, lojas permitidas, só marcas boas
@@ -594,7 +602,7 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
     const pid = idOferta(o);
     if (pid) idsUsados.add(pid);
     if (o.source === "telegram") nTele++; else if (o.source === "auto") nAuto++;
-    { const tt = o.title || ""; if (SAUDE.test(tt)) nSaude++; if (LENCO.test(tt)) nLenco++; if (AMAMENTA.test(tt)) nAmamenta++; if (BRINQUEDO.test(tt)) nBrinq++; if (ehGadget(tt)) nGadget++; contaCat(o); if (ehEquip(o)) { nEquip++; const k = tipoEquip(o.title); tiposEquip.set(k, (tiposEquip.get(k) ?? 0) + 1); } if (ehNatura(o)) nNatura++; if (ALIMENTA.test(tt)) nAlimenta++; if (SAUDE_APAR.test(tt)) nSaudeApar++; }
+    { const tt = o.title || ""; if (SAUDE.test(tt)) nSaude++; if (LENCO.test(tt)) nLenco++; if (ehAmamenta(tt)) nAmamenta++; if (BRINQUEDO.test(tt)) nBrinq++; if (ehGadget(tt)) nGadget++; contaCat(o); if (ehEquip(o)) { nEquip++; const k = tipoEquip(o.title); tiposEquip.set(k, (tiposEquip.get(k) ?? 0) + 1); } if (ehNatura(o)) nNatura++; if (ALIMENTA.test(tt)) nAlimenta++; if (SAUDE_APAR.test(tt)) nSaudeApar++; }
     { const g = grupoLoja(o); nLoja.set(g, (nLoja.get(g) ?? 0) + 1); }
     if (rotina) { const l = lojaRotina(o); naHora.set(l, (naHora.get(l) ?? 0) + 1); naFila.set(l, (naFila.get(l) ?? 0) + 1); }
     total++; if (isFralda(o.title)) fraldas++; if (o.platform === "amazon") amazons++; if (o.platform === "ml") mls++; if (o.platform === "shopee") shopees++; if (o.platform === "magalu") magalus++;

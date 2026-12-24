@@ -37,6 +37,7 @@ export interface PromoMeta {
   vendidos?: string | null; // "+100mil" / "+800"
   loja_oficial?: boolean;
   cupom_anuncio?: string | null; // ML: "20% OFF com Cupom"
+  cupom_a_mais?: boolean; // ML, lido na página: o desconto do cupom ainda sai do preço mostrado (24/12)
   // oferta exclusiva / antecipada (planilha da Amazon, comunidade Amazon, canal de afiliados do ML; 09/Nov)
   exclusiva?: { inicio?: string | null; fim?: string | null; preco_promo?: number | null; fonte?: string | null } | null;
   frete_gratis?: boolean;
@@ -373,6 +374,7 @@ export function buildMaternityCaption(offer: CaptionOffer, creative: string | nu
     const p: string[] = [];
     if (a != null) p.push(`*Por R$ ${num2(a)}*`);
     if (cods.length) p.push(`🏷️ Utilize o cupom: ${cods.map((c) => `*${c}*`).join(" ou ")}`);
+    else if (offer.promo_meta?.cupom_anuncio && offer.promo_meta.cupom_a_mais != null) p.push(offer.promo_meta.cupom_a_mais ? `🏷️ Ative o cupom no anúncio: mais ${offer.promo_meta.cupom_anuncio}` : `🏷️ Preço já com o cupom de ${offer.promo_meta.cupom_anuncio}: ative no anúncio`);
     else if (offer.promo_meta?.cupom_anuncio) p.push(`🏷️ Ative o cupom de ${offer.promo_meta.cupom_anuncio.replace(/\s*com cupom/i, "")} no anúncio`);
     parts.push(p.join("\n"));
     const de = deConfiavel(offer);
