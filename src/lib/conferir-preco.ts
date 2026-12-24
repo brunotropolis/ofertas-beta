@@ -6,6 +6,10 @@
 //  - loja mais de 25% mais cara: a oferta acabou, não posta;
 //  - Shopee sem o produto na API: não posta (saiu do ar / esgotou).
 //  - ML sem conseguir ler a página: só posta se o preço foi pego há menos de 12h.
+//  - Amazon (23/12, Bruno: "manda ver"): preço da API oficial e da página do produto; vale o MAIOR dos dois quando a
+//    página passa de 3% (potes Clingo: API R$ 39,99, página R$ 62,90). Página mais barata não conta (é o preço no pix).
+//    Sem conseguir ler a página, vale a API; sem nenhum dos dois, segue como antes. Oferta montada ou com cupom fica
+//    de fora, porque o preço do post já é menor que o da loja de propósito.
 // O preço novo é gravado na oferta (price_current/price_original/discount_pct) e o post sai com ele.
 import crypto from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -25,7 +29,8 @@ export interface OfertaPreco {
   ai_caption?: string | null;
   created_at?: string | null;
   source_ref?: string | null;
-  promo_meta?: { cupom_anuncio?: string | null; aviso?: unknown; exclusiva?: unknown } | null;
+  coupon_code?: string | null;
+  promo_meta?: { cupom_anuncio?: string | null; aviso?: unknown; exclusiva?: unknown; montada?: unknown; cupom_valor?: unknown } | null;
 }
 
 export type ResultadoConferencia =
@@ -94,6 +99,50 @@ export async function precoML(url: string): Promise<number | null> {
   return null;
 }
 
+let tokAmazon: { t: string; ate: number } | null = null;
+/** preço e estoque da oferta principal pela API oficial; null = a API não respondeu */
+async function apiAmazon(asin: string): Promise<{ preco: number | null; esgotado: boolean } | null> {
+  if (!tokAmazon || tokAmazon.ate < Date.now()) {
+    const r = await fetch("https://api.amazon.com/auth/o2/token", {
+      method: "POST", headers: { "content-type": "application/json" }, signal: AbortSignal.timeout(8000),
+      body: JSON.stringify({ grant_type: "client_credentials", client_id: process.env.AMAZON_ACCESS_KEY, client_secret: process.env.AMAZON_SECRET_KEY, scope: "creatorsapi::default" }),
+    });
+    const t = (await r.json())?.access_token;
+    if (!t) return null;
+    tokAmazon = { t, ate: Date.now() + 50 * 60_000 };
+  }
+  const r = await fetch("https://creatorsapi.amazon/catalog/v1/getItems", {
+    method: "POST", signal: AbortSignal.timeout(8000),
+    headers: { "content-type": "application/json", authorization: "Bearer " + tokAmazon.t, "x-marketplace": "www.amazon.com.br" },
+    body: JSON.stringify({ itemIds: [asin], partnerTag: process.env.AMAZON_PARTNER_TAG || "manualdorec0c-20", marketplace: "www.amazon.com.br",
+      resources: ["offersV2.listings.price", "offersV2.listings.availability", "offersV2.listings.isBuyBoxWinner"] }),
+  });
+  if (!r.ok) return null;
+  const it = (await r.json())?.itemsResult?.items?.[0];
+  if (!it) return null;
+  const ls = (it.offersV2?.listings ?? []) as { isBuyBoxWinner?: boolean; price?: { money?: { amount?: number } }; availability?: { type?: string } }[];
+  const l = ls.find((x) => x.isBuyBoxWinner) ?? ls[0];
+  return { preco: l?.price?.money?.amount ?? null, esgotado: l?.availability?.type === "OUT_OF_STOCK" };
+}
+/** preço em destaque na página; null = não deu pra ler (captcha, página diferente) */
+export async function paginaAmazon(asin: string): Promise<number | null> {
+  const r = await fetch(`https://www.amazon.com.br/dp/${asin}`, { headers: UA, signal: AbortSignal.timeout(10000) });
+  if (!r.ok) return null;
+  const m = (await r.text()).match(/id="corePrice[\s\S]{0,4000}?a-offscreen">\s*R\$[\s\u00a0]*([\d.,]+)/);
+  const p = m ? brl(m[1]) : NaN;
+  return p > 0 ? p : null;
+}
+export function asinDaOferta(o: OfertaPreco): string | null {
+  for (const u of [o.url, o.affiliate_url]) { const m = u?.match(/amazon\.com\.br\/(?:[^?#]*\/)?(?:dp|gp\/product)\/([A-Z0-9]{10})/i); if (m) return m[1].toUpperCase(); }
+  return null;
+}
+async function lerAmazon(asin: string): Promise<{ api: number | null; pagina: number | null; esgotado: boolean; preco: number | null }> {
+  const [a, p] = await Promise.all([apiAmazon(asin).catch(() => null), paginaAmazon(asin).catch(() => null)]);
+  const api = a?.preco ?? null;
+  const preco = api != null && p != null && p > api * TOLERANCIA ? p : api;
+  return { api, pagina: p, esgotado: a?.esgotado ?? false, preco };
+}
+
 // meli.la (nosso link) abre a página/vitrine com o produto e o og:title traz o preço
 function urlProdutoML(o: OfertaPreco): string | null {
   return [o.url, o.affiliate_url].find((u) => u && /meli\.la|mercadolivre\.com\.br/.test(u)) ?? null;
@@ -108,8 +157,12 @@ function fatorCupomAnuncio(o: OfertaPreco): number {
 export async function conferirPrecoAntesDePostar(db: DB, o: OfertaPreco): Promise<ResultadoConferencia> {
   const antes = o.price_current;
   const plat = o.platform;
-  if (o.kind === "cupom" || o.promo_meta?.aviso || (plat !== "shopee" && plat !== "ml" && plat !== "magalu")) {
-    return { ok: true, loja: null, antes, mudou: false, motivo: "não confere (cupom/aviso/Amazon)" };
+  if (o.kind === "cupom" || o.promo_meta?.aviso || (plat !== "shopee" && plat !== "ml" && plat !== "magalu" && plat !== "amazon")) {
+    return { ok: true, loja: null, antes, mudou: false, motivo: "não confere (cupom/aviso)" };
+  }
+  const asin = plat === "amazon" ? asinDaOferta(o) : null;
+  if (plat === "amazon" && (!asin || o.coupon_code || o.promo_meta?.montada || o.promo_meta?.cupom_valor)) {
+    return { ok: true, loja: null, antes, mudou: false, motivo: "não confere (Amazon com cupom, montada ou sem código)" };
   }
 
   let loja: number | null = null;
@@ -135,6 +188,13 @@ export async function conferirPrecoAntesDePostar(db: DB, o: OfertaPreco): Promis
         return { ok: false, loja: s.preco, antes, motivo: `preço é da variação mais barata (R$ ${s.preco} a R$ ${s.max})` };
       }
       loja = s.preco;
+    } else if (plat === "amazon") {
+      const a = await lerAmazon(asin as string);
+      // fica gravado o que cada fonte disse: prova da conferência e de que o servidor consegue ler a página
+      o.promo_meta = { ...(o.promo_meta ?? {}), conferido_amazon: { api: a.api, pagina: a.pagina, em: new Date().toISOString() } } as OfertaPreco["promo_meta"];
+      await db.from("offers").update({ promo_meta: o.promo_meta }).eq("id", o.id);
+      if (a.esgotado) return { ok: false, loja: null, antes, motivo: "produto esgotado na Amazon" };
+      loja = a.preco;
     } else {
       const u = urlProdutoML(o);
       loja = u ? await precoML(u) : null;

@@ -636,7 +636,7 @@ export async function publishQueueItemForCampaign(
     const m = motivoBloqueio(await carregarBloqueios(db), (o as { perfil_id?: string | null }).perfil_id ?? campaign.perfil_id, o as unknown as Parameters<typeof motivoBloqueio>[2]);
     if (m) throw new Error(`bloqueado: ${m}`);
   }
-  // 18/Nov: Shopee e ML conferem o preço na loja antes de postar (a Amazon já passa pelo Amazon Refresh)
+  // 18/Nov: confere o preço na loja antes de postar (Amazon desde 23/12, além do Amazon Refresh)
   const conf = await conferirPrecoAntesDePostar(db, o as unknown as Parameters<typeof conferirPrecoAntesDePostar>[1]);
   if (!conf.ok) throw new Error(`preço não confere: ${conf.motivo}`);
   if (conf.mudou) console.log("[conferir-preco]", o.id, conf.motivo);

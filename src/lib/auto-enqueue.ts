@@ -21,7 +21,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { escolherPorCategoria, codigoValido, type Categoria } from "@/lib/auto-categorias";
 import { regraDoCodigo } from "@/lib/caption";
 import { tetoDoDia } from "@/lib/fim-de-semana";
-import { usaRotina, lojaRotina, lojasAtrasadas, inicioDaHora, totalDoDia, janelaRotina, horaBrt, gradeProx, MAGALU_SO_CUPOM, type LojaRotina } from "@/lib/rotina";
+import { usaRotina, lojaRotina, lojasAtrasadas, inicioDaHora, totalDoDia, janelaRotina, horaBrt, lojasDaProximaHora, MAGALU_SO_CUPOM, type LojaRotina } from "@/lib/rotina";
 import { comPlantao, emPausaPlantao, plantaoHoje } from "@/lib/plantao";
 import { caminhoDaUrl, pedirLeituraMagalu } from "@/lib/magalu";
 import { foraDoPerfil, MARCA_BOA, EQUIP, ALIMENTA, CASA, BELEZA, catDe } from "@/lib/regras-perfil";
@@ -250,17 +250,19 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
   // 21/12 rotina do dia (lib/rotina.ts): o que já saiu ou está na fila NESTA hora, por loja
   const rotina = usaRotina(c);
   const naHora = new Map<string, number>();
+  const naFila = new Map<string, number>(); // 23/12: só o que ainda não saiu (pra descontar da próxima hora)
   if (rotina) {
     const h0 = inicioDaHora();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     for (const r of (hoje ?? []) as any[]) if (r.offer && (r.status === "pending" || r.status === "publishing" || (r.status === "published" && r.published_at >= h0))) {
       const l = lojaRotina(r.offer); naHora.set(l, (naHora.get(l) ?? 0) + 1);
+      if (r.status !== "published") naFila.set(l, (naFila.get(l) ?? 0) + 1);
     }
     // 21/12 revisão: o que sobrou na fila de ontem sai primeiro hoje e também conta na hora
     const { data: velhos } = await db.from("publication_queue").select("offer:offers(platform, url, affiliate_url)")
       .is("created_by", null).contains("campaign_ids", [c.id]).in("status", ["pending", "publishing"]).lt("created_at", dayStart).limit(50);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    for (const r of (velhos ?? []) as any[]) if (r.offer) { const l = lojaRotina(r.offer); naHora.set(l, (naHora.get(l) ?? 0) + 1); }
+    for (const r of (velhos ?? []) as any[]) if (r.offer) { const l = lojaRotina(r.offer); naHora.set(l, (naHora.get(l) ?? 0) + 1); naFila.set(l, (naFila.get(l) ?? 0) + 1); }
   }
   let lojaFiltro: LojaRotina | null = null;
   const daLoja = (o: Cand) => !lojaFiltro || lojaRotina(o) === lojaFiltro;
@@ -579,7 +581,7 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
       // 21/12 revisão: hora completa > a fila já se abastece pra próxima hora (antes caía no mix antigo e a sobra
       // de ML/Natura entrava na hora seguinte, ex.: na hora da Shopee)
       const atr = lojasAtrasadas(naHora);
-      const lojas = atr.length ? atr : (Object.entries(gradeProx()) as [LojaRotina, number][]).sort((a, b) => b[1] - a[1]).map(([l]) => l);
+      const lojas = atr.length ? atr : lojasDaProximaHora(naHora, naFila);
       for (const l of lojas) { lojaFiltro = l; o = cadeia(); if (o) break; }
       lojaFiltro = null;
       // sem estoque de nenhuma loja da hora: a vaga passa pra outra loja (só quando a hora ainda deve post)
@@ -594,7 +596,7 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
     if (o.source === "telegram") nTele++; else if (o.source === "auto") nAuto++;
     { const tt = o.title || ""; if (SAUDE.test(tt)) nSaude++; if (LENCO.test(tt)) nLenco++; if (AMAMENTA.test(tt)) nAmamenta++; if (BRINQUEDO.test(tt)) nBrinq++; if (ehGadget(tt)) nGadget++; contaCat(o); if (ehEquip(o)) { nEquip++; const k = tipoEquip(o.title); tiposEquip.set(k, (tiposEquip.get(k) ?? 0) + 1); } if (ehNatura(o)) nNatura++; if (ALIMENTA.test(tt)) nAlimenta++; if (SAUDE_APAR.test(tt)) nSaudeApar++; }
     { const g = grupoLoja(o); nLoja.set(g, (nLoja.get(g) ?? 0) + 1); }
-    if (rotina) { const l = lojaRotina(o); naHora.set(l, (naHora.get(l) ?? 0) + 1); }
+    if (rotina) { const l = lojaRotina(o); naHora.set(l, (naHora.get(l) ?? 0) + 1); naFila.set(l, (naFila.get(l) ?? 0) + 1); }
     total++; if (isFralda(o.title)) fraldas++; if (o.platform === "amazon") amazons++; if (o.platform === "ml") mls++; if (o.platform === "shopee") shopees++; if (o.platform === "magalu") magalus++;
     if (precoMl(o) > 200) { mlAcima200++; mlCaroHora++; if (precoMl(o) > 500) mlAcima500++; }
     if (ehMlCaro(o)) { nMlCaro++; const k = tipoCaro(o.title); tiposCaro.set(k, (tiposCaro.get(k) ?? 0) + 1); }

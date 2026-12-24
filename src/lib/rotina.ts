@@ -52,6 +52,19 @@ export function lojaRotina(o: { platform?: string | null; url?: string | null; a
   const p = (o.platform ?? "").toLowerCase();
   return p === "ml" || p === "amazon" || p === "shopee" || p === "magalu" ? p : "outra";
 }
+/**
+ * 23/12: lojas que a PRÓXIMA hora ainda precisa receber. Desconta o que já está na fila e sobra da hora atual, porque
+ * esse post vai sair na próxima (às 19h35 e 19h55 de 23/12 a fila separou ML duas vezes e a Amazon das 20h não saiu).
+ */
+export function lojasDaProximaHora(feitosNaHora: Map<string, number>, naFila: Map<string, number>, h = horaBrt()): LojaRotina[] {
+  const agora = gradeDaHora(h);
+  return (Object.entries(gradeDaHora(h + 1)) as [LojaRotina, number][])
+    .map(([l, n]) => {
+      const sobra = Math.min(naFila.get(l) ?? 0, Math.max(0, (feitosNaHora.get(l) ?? 0) - (agora[l] ?? 0)));
+      return [l, n - sobra] as [LojaRotina, number];
+    })
+    .filter(([, d]) => d > 0).sort((a, b) => b[1] - a[1]).map(([l]) => l);
+}
 /** lojas atrasadas na hora, da mais atrasada pra menos */
 export function lojasAtrasadas(feitosNaHora: Map<string, number>, h?: number): LojaRotina[] {
   return (Object.entries(gradeDaHora(h)) as [LojaRotina, number][])
