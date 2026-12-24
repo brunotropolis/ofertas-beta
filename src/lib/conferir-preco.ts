@@ -90,11 +90,14 @@ export async function precoML(url: string): Promise<number | null> {
   return (await lerML(url)).preco;
 }
 
+type CupomAnuncio = { texto: string; incluso: boolean; final?: boolean };
+const reais = (v: number) => `R$ ${v.toFixed(2).replace(/\.00$/, "").replace(".", ",")}`;
+
 /**
  * 24/12: cupom do próprio anúncio ("R$ 100 OFF com Cupom") na página do nosso link. Só o do produto do post: ele é o
  * primeiro cartão e vem marcado card-featured; os outros cartões da página são recomendações, com cupom de outro produto.
  */
-export function cupomDoAnuncioML(t: string): { texto: string; incluso: boolean } | null {
+export function cupomDoAnuncioML(t: string): CupomAnuncio | null {
   const i = t.indexOf('"polycards":[{');
   if (i < 0) return null;
   const a = t.indexOf('"unique_id"', i);
@@ -104,11 +107,15 @@ export function cupomDoAnuncioML(t: string): { texto: string; incluso: boolean }
   const pct = card.match(/"text":"(\d{1,2})% OFF com Cupom"/i);
   // "discount_label" = o preço mostrado já está com o cupom; em "promotions" o desconto ainda vai sair do preço
   if (pct) return { texto: `${pct[1]}% OFF`, incluso: card.includes(`"discount_label":{"text":"${pct[1]}% OFF com Cupom"`) };
+  // 24/12: às vezes o cartão traz o preço final em vez do desconto ("R$ 160 com Cupom")
+  const fim = card.match(/"text":"\{(\w+)\} com Cupom","values":\[\{"key":"\1","type":"price","price":\{"value":([\d.]+)/i);
+  const atual = Number(card.match(/"current_price":\{"value":([\d.]+)/)?.[1]);
+  if (fim && Number(fim[2]) > 0 && Number(fim[2]) < atual) return { texto: reais(Number(fim[2])), incluso: false, final: true };
   const val = card.match(/"text":"\{(\w+)\} OFF com Cupom","values":\[\{"key":"\1","type":"price","price":\{"value":([\d.]+)/i);
-  return val && Number(val[2]) > 0 ? { texto: `R$ ${Number(val[2]).toFixed(2).replace(/\.00$/, "").replace(".", ",")} OFF`, incluso: false } : null;
+  return val && Number(val[2]) > 0 ? { texto: `${reais(Number(val[2]))} OFF`, incluso: false } : null;
 }
 
-async function lerML(url: string): Promise<{ preco: number | null; cupom: { texto: string; incluso: boolean } | null }> {
+async function lerML(url: string): Promise<{ preco: number | null; cupom: CupomAnuncio | null }> {
   const r = await fetch(url.split("#")[0], { headers: UA, redirect: "follow", signal: AbortSignal.timeout(10000) });
   if (/account-verification|captcha|login/.test(r.url)) return { preco: null, cupom: null };
   const t = await r.text();
@@ -205,7 +212,7 @@ export async function conferirPrecoAntesDePostar(db: DB, o: OfertaPreco): Promis
         void _velho;
         const lido = { ...resto, cupom_lido_ml: { cupom: m.cupom, em: new Date().toISOString() } };
         await db.from("offers").update({ promo_meta: lido }).eq("id", o.id);
-        o.promo_meta = (m.cupom ? { ...lido, cupom_anuncio: m.cupom.texto, cupom_a_mais: !m.cupom.incluso } : lido) as OfertaPreco["promo_meta"];
+        o.promo_meta = (m.cupom ? { ...lido, cupom_anuncio: m.cupom.texto, cupom_a_mais: !m.cupom.incluso, cupom_preco_final: !!m.cupom.final } : lido) as OfertaPreco["promo_meta"];
       }
     }
   } catch (e) {
