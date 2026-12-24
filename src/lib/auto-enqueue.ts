@@ -689,6 +689,15 @@ async function listaCuponsMl(db: DB, c: AutoCampaign, dayStart: string): Promise
     if (Array.isArray(o.coupon_meta?.lista)) { for (const it of o.coupon_meta.lista) if (it?.codigo && MORTO.test(`${it.aviso ?? ""}`)) mortos.add(String(it.codigo).toUpperCase()); continue; }
     if (MORTO.test(`${o.title} ${o.extra_text ?? ""} ${o.coupon_meta?.regra ?? ""}`)) for (const k of (o.coupon_meta?.codes?.length ? o.coupon_meta.codes : [o.coupon_code])) if (k) mortos.add(String(k).toUpperCase());
   }
+  // 24/12 (Bruno: "quero que ajuste sim"): código que já saiu hoje na campanha, ou já está na fila, não entra na lista
+  // (às 9h41 a lista repetiu os 2 códigos do aviso das 9h07). Era: repetir de propósito os do dia, desde 22/12.
+  const { data: feitos } = await db.from("publication_queue").select("offer:offers!inner(kind, coupon_code, coupon_meta)")
+    .contains("campaign_ids", [c.id]).in("status", ["pending", "publishing", "published"]).eq("offer.kind", "cupom")
+    .gte("created_at", dayStart).limit(200);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  for (const { offer: f } of (feitos ?? []) as any[])
+    for (const k of [f?.coupon_code, ...(f?.coupon_meta?.codes ?? []), ...(Array.isArray(f?.coupon_meta?.lista) ? f.coupon_meta.lista.map((it: { codigo?: string }) => it?.codigo) : [])])
+      if (k) mortos.add(String(k).toUpperCase());
   const codes: string[] = [], regras: string[] = [], links: string[] = [];
   const add = (k: string, regra: string, link: string) => {
     const code = String(k).toUpperCase();
@@ -788,6 +797,34 @@ async function lojasLivresNaHora(db: DB, c: AutoCampaign, dayStart: string): Pro
     const l = lojaRotina(r.offer); naHora.set(l, (naHora.get(l) ?? 0) + 1);
   }
   return lojasAtrasadas(naHora);
+}
+
+/** 24/12 (Bruno: "quero que ajuste sim"; às 8h saíram 6 da Amazon e nenhum do ML): a montada só entra se a Amazon ainda
+ *  deve post na hora. Sem vaga, troca de lugar com um produto comum da Amazon que está na fila (ele volta pro estoque);
+ *  sem ninguém pra trocar, espera o próximo minuto, até os 15 min dela. */
+async function abrirVagaMontada(db: DB, c: AutoCampaign, dayStart: string, rotina: boolean): Promise<boolean> {
+  if (!rotina || (await lojasLivresNaHora(db, c, dayStart)).includes("amazon")) return true;
+  const { data } = await db.from("publication_queue").select("id, offer_id, campaign_ids, offer:offers(kind, platform, promo_meta)")
+    .eq("status", "pending").is("created_by", null).is("scheduled_at", null).contains("campaign_ids", [c.id])
+    .order("position", { ascending: false }).limit(50);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const t = ((data ?? []) as any[]).find((q) => q.campaign_ids?.length === 1 && q.offer?.kind === "produto" && q.offer.platform === "amazon"
+    && !q.offer.promo_meta?.montada && !q.offer.promo_meta?.exclusiva);
+  if (!t) return false;
+  // só tira se ainda estiver esperando (o disparador pode ter pego no meio)
+  const { data: fora } = await db.from("publication_queue").delete().eq("id", t.id).eq("status", "pending").select("id");
+  if (!fora?.length) return false;
+  await db.from("offers").update({ status: "draft" }).eq("id", t.offer_id);
+  return true;
+}
+/** na frente de todos, mas atrás de outra montada que já espera (a mais nova passava na frente e a antiga vencia) */
+async function posicaoMontada(db: DB, c: AutoCampaign): Promise<number> {
+  const { data } = await db.from("publication_queue").select("position, campaign_ids, offer:offers(promo_meta)")
+    .in("status", ["pending", "publishing"]).order("position", { ascending: true }).limit(200);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const l = (data ?? []) as any[];
+  const mont = l.filter((q) => q.offer?.promo_meta?.montada && q.campaign_ids?.includes(c.id));
+  return mont.length ? mont[mont.length - 1].position : (l[0]?.position ?? 1) - 1;
 }
 
 async function furarComExclusiva(db: DB, c: AutoCampaign, dayStart: string): Promise<string> {
@@ -994,10 +1031,10 @@ export async function autoEnqueueAll(db: DB): Promise<AutoEnqueueResult> {
         .gte("created_at", new Date(Date.now() - MONTADA_MS).toISOString()).order("created_at", { ascending: true }).limit(5);
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const m = ((mts ?? []) as any[]).find((x) => !foraDoPerfil(c.perfil_id, x.title));
-      if (m) {
-        const { data: primeiro } = await db.from("publication_queue").select("position")
-          .in("status", ["pending", "publishing"]).order("position", { ascending: true }).limit(1).maybeSingle();
-        const { error } = await db.from("publication_queue").insert({ offer_id: m.id, campaign_ids: [c.id], position: ((primeiro?.position ?? 1) as number) - 1, status: "pending", created_by: null });
+      if (m && !(await abrirVagaMontada(db, c, dayStart, rotina0))) {
+        result.skipped.push({ campaign: c.name, reason: "oferta montada esperando vaga da Amazon" });
+      } else if (m) {
+        const { error } = await db.from("publication_queue").insert({ offer_id: m.id, campaign_ids: [c.id], position: await posicaoMontada(db, c), status: "pending", created_by: null });
         if (!error) {
           await db.from("offers").update({ status: "queued" }).eq("id", m.id);
           result.enqueued++;

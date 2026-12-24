@@ -6,10 +6,9 @@
 //  - loja mais de 25% mais cara: a oferta acabou, não posta;
 //  - Shopee sem o produto na API: não posta (saiu do ar / esgotou).
 //  - ML sem conseguir ler a página: só posta se o preço foi pego há menos de 12h.
-//  - Amazon (23/12, Bruno: "manda ver"): preço da API oficial e da página do produto; vale o MAIOR dos dois quando a
-//    página passa de 3% (potes Clingo: API R$ 39,99, página R$ 62,90). Página mais barata não conta (é o preço no pix).
-//    Sem conseguir ler a página, vale a API; sem nenhum dos dois, segue como antes. Oferta montada ou com cupom fica
-//    de fora, porque o preço do post já é menor que o da loja de propósito.
+//  - Amazon (23/12, Bruno: "manda ver"): preço da API oficial, o mesmo que a página mostra. 24/12: a leitura da página
+//    saiu; ela pegava o preço riscado ("De:") no lugar do preço de venda e barraria oferta boa. Sem resposta da API,
+//    segue como antes. Oferta montada ou com cupom fica de fora: o preço do post já é menor que o da loja de propósito.
 // O preço novo é gravado na oferta (price_current/price_original/discount_pct) e o post sai com ele.
 import crypto from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -124,25 +123,10 @@ async function apiAmazon(asin: string): Promise<{ preco: number | null; esgotado
   const l = ls.find((x) => x.isBuyBoxWinner) ?? ls[0];
   return { preco: l?.price?.money?.amount ?? null, esgotado: l?.availability?.type === "OUT_OF_STOCK" };
 }
-/** preço em destaque na página; null = não deu pra ler (captcha, página diferente) */
-export async function paginaAmazon(asin: string): Promise<number | null> {
-  const r = await fetch(`https://www.amazon.com.br/dp/${asin}`, { headers: UA, signal: AbortSignal.timeout(10000) });
-  if (!r.ok) return null;
-  const m = (await r.text()).match(/id="corePrice[\s\S]{0,4000}?a-offscreen">\s*R\$[\s\u00a0]*([\d.,]+)/);
-  const p = m ? brl(m[1]) : NaN;
-  return p > 0 ? p : null;
-}
 export function asinDaOferta(o: OfertaPreco): string | null {
   for (const u of [o.url, o.affiliate_url]) { const m = u?.match(/amazon\.com\.br\/(?:[^?#]*\/)?(?:dp|gp\/product)\/([A-Z0-9]{10})/i); if (m) return m[1].toUpperCase(); }
   return null;
 }
-async function lerAmazon(asin: string): Promise<{ api: number | null; pagina: number | null; esgotado: boolean; preco: number | null }> {
-  const [a, p] = await Promise.all([apiAmazon(asin).catch(() => null), paginaAmazon(asin).catch(() => null)]);
-  const api = a?.preco ?? null;
-  const preco = api != null && p != null && p > api * TOLERANCIA ? p : api;
-  return { api, pagina: p, esgotado: a?.esgotado ?? false, preco };
-}
-
 // meli.la (nosso link) abre a página/vitrine com o produto e o og:title traz o preço
 function urlProdutoML(o: OfertaPreco): string | null {
   return [o.url, o.affiliate_url].find((u) => u && /meli\.la|mercadolivre\.com\.br/.test(u)) ?? null;
@@ -189,12 +173,12 @@ export async function conferirPrecoAntesDePostar(db: DB, o: OfertaPreco): Promis
       }
       loja = s.preco;
     } else if (plat === "amazon") {
-      const a = await lerAmazon(asin as string);
-      // fica gravado o que cada fonte disse: prova da conferência e de que o servidor consegue ler a página
-      o.promo_meta = { ...(o.promo_meta ?? {}), conferido_amazon: { api: a.api, pagina: a.pagina, em: new Date().toISOString() } } as OfertaPreco["promo_meta"];
+      const a = await apiAmazon(asin as string);
+      // fica gravado o que a API disse: prova da conferência
+      o.promo_meta = { ...(o.promo_meta ?? {}), conferido_amazon: { api: a?.preco ?? null, em: new Date().toISOString() } } as OfertaPreco["promo_meta"];
       await db.from("offers").update({ promo_meta: o.promo_meta }).eq("id", o.id);
-      if (a.esgotado) return { ok: false, loja: null, antes, motivo: "produto esgotado na Amazon" };
-      loja = a.preco;
+      if (a?.esgotado) return { ok: false, loja: null, antes, motivo: "produto esgotado na Amazon" };
+      loja = a?.preco ?? null;
     } else {
       const u = urlProdutoML(o);
       loja = u ? await precoML(u) : null;
