@@ -102,7 +102,9 @@ export function qtyFromTitle(title: string | null | undefined): number | null {
 
 function unitLine(offer: CaptionOffer): string | null {
   if (!isPorUnidade(offer.title)) return null;
-  const u = offer.promo_meta?.unit_price;
+  // 24/12: na oferta montada o unit_price é o da loja SEM o desconto (dizia 2,00 por fralda; com o cupom era 1,50):
+  // vale a conta do preço do post pela quantidade do título; sem quantidade, sem a linha.
+  const u = offer.promo_meta?.montada ? null : offer.promo_meta?.unit_price;
   // pricePerUnit da Amazon às vezes vem por pacote/kit (30/Out: "311,60 por unidade") → só confia se for bem menor que o preço
   if (u && u > 0 && (!offer.price_current || u < offer.price_current / 5)) return `*(${num2(u)} por unidade)*`;
   const q = qtyFromTitle(offer.title);
