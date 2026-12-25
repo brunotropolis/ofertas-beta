@@ -107,6 +107,8 @@ export function foraDoPerfil(perfilId: string | null | undefined, titulo: string
       if (termometroDeCasa(t)) return "termômetro de cozinha ou de ambiente";
       // 24/12: "Manta Asfáltica ... Telhado" passava por "manta" (simulação do mix novo)
       if (/asf[aá]ltic/i.test(t)) return "material de construção";
+      // 25/12: "Cobertor Casal Manta Cereja" saiu 14h17 na geral porque "manta" sozinha conta como sinal de bebê
+      if (/manta|cobertor|edredo[mn]|coberdrom|len[cç]ol|len[cç][oó]is|colcha|cobre.?leito|jogo de cama|travesseiro|fronha/i.test(t) && /\bcasal\b|\bqueen\b|\bking\b|\bsof[aá]/i.test(t) && !/beb[eê]|\bbaby\b|infantil|ber[cç]o|rec[eé]m[- ]?nascid|amamenta|gestante|gr[aá]vid/i.test(t.replace(/(rosa|azul|verde|amarelo) beb[eê]/gi, ""))) return "cama de adulto";
       if (/retrovisor/i.test(t) && /enfeite|pingente|pendur|ornamento|amuleto|decora[cç]/i.test(t) && !/beb[eê]|\bbaby\b/i.test(t)) return "enfeite de carro";
       if (SINAL_BEBE.test(t)) return null;
       if (GADGET_MAE.test(t)) return null;
