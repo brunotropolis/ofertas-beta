@@ -200,7 +200,10 @@ async function escolherCupons(db: DB, c: Camp, n: number, dayStart: string): Pro
     if (Rc && foraDasRegras({ ...Rc, so_marcas: false }, { title: o.title, platform: o.coupon_meta?.loja ?? o.platform, url: o.affiliate_url })) continue; // 26/Nov: regras da campanha (lojas, palavras proibidas)
     // lista de cupons do ML (sem código pra conferir): entra 1x por campanha
     if (Array.isArray(o.coupon_meta?.lista) && o.coupon_meta.lista.length) {
-      if (!idsFeitos.has(o.id)) { ids.push(o.id); idsFeitos.add(o.id); }
+      // 25/12: na geral, aviso cujos códigos já saíram todos hoje não sai de novo (10h37 repetiu os 2 da lista das 9h57)
+      const cods = codigosDe(o);
+      if ((c.categoria ?? "geral") === "geral" && cods.length && cods.every((k) => usados.has(k))) continue;
+      if (!idsFeitos.has(o.id)) { ids.push(o.id); idsFeitos.add(o.id); cods.forEach((k) => usados.add(k)); }
       continue;
     }
     const brutos: string[] = o.coupon_meta?.codes?.length ? o.coupon_meta.codes : o.coupon_code ? [o.coupon_code] : [];
