@@ -103,7 +103,7 @@ export function foraDoPerfil(perfilId: string | null | undefined, titulo: string
     case PERFIL.maternas: {
       if (CRIANCA_MAIOR.test(t) && !/\b(0|1|2|3) ?(a|\+|meses)/i.test(t)) return "brinquedo de criança maior";
       // 21/12 (revisão da Garimpeira, simulação de 22/12): passavam por "baby"/"talher"/"infantil" no título
-      if (/baby ?look|baby ?doll|faqueiro|\bescolar\b|chaveiro|llavero|dry ?fit|\btreino\b|academia|fitness/i.test(t)) return "fora do tema (adulto, escola, cozinha)";
+      if (/baby ?look|baby ?doll|baby[ -]?tees?\b|faqueiro|\bescolar\b|chaveiro|llavero|dry ?fit|\btreino\b|academia|fitness/i.test(t)) return "fora do tema (adulto, escola, cozinha)";
       if (termometroDeCasa(t)) return "termômetro de cozinha ou de ambiente";
       // 24/12: "Manta Asfáltica ... Telhado" passava por "manta" (simulação do mix novo)
       if (/asf[aá]ltic/i.test(t)) return "material de construção";
