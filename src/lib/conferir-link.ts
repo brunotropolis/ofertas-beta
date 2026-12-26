@@ -15,9 +15,22 @@ const MARCA: Record<string, RegExp> = {
 
 export type Conferencia = { ok: boolean; motivo?: string; final?: string; conferido: boolean };
 
-export async function conferirLink(link: string, loja: string | null | undefined): Promise<Conferencia> {
+const palavras = (s: string) => new Set(s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().match(/[a-z]{4,}/g) || []);
+/** 26/12: quando o ML não acha o anúncio do link, a vitrine abre com outro produto em destaque (a piscina de R$ 140
+ *  abriu na manteiga de karité pra 193 destinos). O og:title diz qual é o destaque: nenhuma palavra em comum com o
+ *  nosso título = produto errado. Sem og:title ou sem título nosso, não opina. */
+export function destaqueErradoMl(html: string, titulo: string | null | undefined): string | null {
+  const og = html.match(/property="og:title" content="([^"]+)"/)?.[1];
+  if (!og || !titulo || / \| Perfil Social/i.test(og)) return null;
+  const a = palavras(titulo), b = palavras(og.replace(/\s-\sR\$.*$/, ""));
+  if (!a.size || !b.size) return null;
+  for (const p of a) if (b.has(p)) return null;
+  return og.slice(0, 80);
+}
+
+export async function conferirLink(link: string, loja: string | null | undefined, titulo?: string | null): Promise<Conferencia> {
   const l = (loja || "").toLowerCase();
-  let u = link, cadeia = link, status = 0;
+  let u = link, cadeia = link, status = 0, html = "";
   try {
     for (let i = 0; i < 6; i++) {
       const r = await fetch(u, {
@@ -27,7 +40,11 @@ export async function conferirLink(link: string, loja: string | null | undefined
       });
       status = r.status;
       const loc = r.headers.get("location");
-      if (!loc || status < 300 || status >= 400) break;
+      if (!loc || status < 300 || status >= 400) {
+        // corpo lido à parte: falhar aqui não pode derrubar as outras conferências
+        if (l === "ml" && titulo && status === 200 && /\/social\/manualdorecemnascido/.test(u)) html = await r.text().catch(() => "");
+        break;
+      }
       u = new URL(loc, u).href;
       cadeia += " " + u;
       // onelink do Magalu e app store: a marca já está no link; não precisa seguir até a loja de apps
@@ -44,6 +61,8 @@ export async function conferirLink(link: string, loja: string | null | undefined
   const marca = MARCA[l];
   if (marca && !marca.test(cadeia)) return { ok: false, conferido: true, motivo: `link sem a nossa marca de afiliado (${l})`, final: u };
   if (l === "ml" && /\/social\/manualdorecemnascido\/lists/.test(u)) return { ok: false, conferido: true, motivo: "ML cai na vitrine de listas, não no produto", final: u };
+  const outro = l === "ml" && html ? destaqueErradoMl(html, titulo) : null;
+  if (outro) return { ok: false, conferido: true, motivo: `ML abre em outro produto (${outro})`, final: u };
   if (/mercadolivre\.com\.br\/?$|amazon\.com\.br\/?$|shopee\.com\.br\/?$/.test(u)) return { ok: false, conferido: true, motivo: "cai na página inicial da loja", final: u };
   return { ok: true, conferido: true, final: u };
 }

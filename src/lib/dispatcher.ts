@@ -703,7 +703,7 @@ export async function publishQueueItemForCampaign(
     codLnks = cod;
     // 16/12 (Bruno): link conferido até o fim antes de postar (conferir-link.ts). Errado = barra com o motivo.
     if (CONFERIR_LINK_LIGADO && o.kind !== "cupom") {
-      const cl = await conferirLink(linkBase, lojaDoLink(linkBase, o.platform));
+      const cl = await conferirLink(linkBase, lojaDoLink(linkBase, o.platform), o.title);
       if (!cl.ok) throw new Error(`link não confere: ${cl.motivo}`);
     }
     // 30/11: teste lnks.app.br — só em campanha com 2+ grupos de WhatsApp (metade recebe lnks, metade o direto)
