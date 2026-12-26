@@ -205,7 +205,9 @@ function promoFlags(t) {
   if (a && +a[1] > 1) { f.adicione_n = +a[1]; if (a[2]) f.adicione_max = +a[2]; }
   const cv = t.match(/(?:destaque|marque|ative|selecione)\s+o\s+cupom\s+de\s+(R\$\s*[\d.,]+|\d+\s*%)/i);
   if (cv) f.cupom_valor = cv[1].replace(/\s+/g, " ");
-  if (/R\$\s*[\d.,]+\s*cada/i.test(t)) f.preco_cada = true;
+  // 26/12: "cada" só vale se for o preço do post. "Por R$ 32,48 (R$ 8,12 cada pacotinho)" saía como "R$ 32,48 cada"
+  const precoPost = pricesOf(t).cur;
+  if (precoPost != null && [...t.matchAll(/R\$\s*(\d[\d.]*(?:,\d{1,2})?)\s*[*_]*\s*cada/gi)].some((m) => money(m[1]) === precoPost)) f.preco_cada = true;
   return f;
 }
 

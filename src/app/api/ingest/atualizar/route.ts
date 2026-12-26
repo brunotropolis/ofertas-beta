@@ -126,6 +126,14 @@ export async function POST(request: Request) {
   const metaPorId = new Map(((atuais ?? []) as any[]).map((o) => [o.id, o.promo_meta]));
   for (let k = 0; k < vivos.length; k += 10) {
     const res = await Promise.all(vivos.slice(k, k + 10).map((i) => {
+      // 26/12: oferta montada (Promoçãozinha) tem preço com programe e poupe + cupom; o preço da página apagava essa
+      // conta (lenço Pampers R$ 32,48 virou R$ 40,46 no meio do envio). Enquanto ela vale (sai em até 40 min), só marca a leitura.
+      const metaAtual = metaPorId.get(i.id) || {};
+      const montadaEm = metaAtual.montada?.em ? new Date(metaAtual.montada.em).getTime() : 0;
+      if (Date.now() - montadaEm < 3 * 3600_000) {
+        return d.from("offers").update({ promo_meta: { ...metaAtual, esgotado: false, checked_at: new Date().toISOString() } })
+          .eq("id", i.id).or("status.in.(draft,queued),campeao.eq.true");
+      }
       const patch: Record<string, unknown> = {
         promo_meta: { ...(metaPorId.get(i.id) || {}), ...(i.promo || {}), esgotado: false, checked_at: new Date().toISOString() },
       };
