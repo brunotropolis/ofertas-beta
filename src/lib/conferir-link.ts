@@ -37,6 +37,9 @@ export async function conferirLink(link: string, loja: string | null | undefined
     return { ok: true, conferido: false, final: u };
   }
   if (status === 404 || status === 410) return { ok: false, conferido: true, motivo: `página não existe (${status})`, final: u };
+  // 26/12: a loja da Natura (minhaloja) saiu do ar em manutenção, 503 pra todo mundo, e o post ia assim mesmo. Ela não
+  // barra robô com 5xx (a Amazon barra), então 5xx na Natura = loja fora do ar: não sai, o coletor traz outro depois.
+  if (l === "natura" && status >= 500) return { ok: false, conferido: true, motivo: `loja da Natura fora do ar (${status})`, final: u };
   if (status >= 500 || status === 403 || status === 429) return { ok: true, conferido: false, final: u };
   const marca = MARCA[l];
   if (marca && !marca.test(cadeia)) return { ok: false, conferido: true, motivo: `link sem a nossa marca de afiliado (${l})`, final: u };
