@@ -13,11 +13,13 @@
 import crypto from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { caminhoDaUrl, lerMagalu, pedirLeituraMagalu } from "./magalu";
+import { destaqueErradoMl } from "./conferir-link";
 
 type DB = SupabaseClient;
 
 export interface OfertaPreco {
   id: string;
+  title?: string | null;
   platform?: string | null;
   kind?: string | null;
   url: string;
@@ -115,10 +117,12 @@ export function cupomDoAnuncioML(t: string): CupomAnuncio | null {
   return val && Number(val[2]) > 0 ? { texto: `${reais(Number(val[2]))} OFF`, incluso: false } : null;
 }
 
-async function lerML(url: string): Promise<{ preco: number | null; cupom: CupomAnuncio | null }> {
+export async function lerML(url: string, titulo?: string | null): Promise<{ preco: number | null; cupom: CupomAnuncio | null }> {
   const r = await fetch(url.split("#")[0], { headers: UA, redirect: "follow", signal: AbortSignal.timeout(10000) });
   if (/account-verification|captcha|login/.test(r.url)) return { preco: null, cupom: null };
   const t = await r.text();
+  // anúncio fora do ar: a vitrine abre com outro produto em destaque, e o preço dele não serve
+  if (titulo && destaqueErradoMl(t, titulo)) return { preco: null, cupom: null };
   const cupom = cupomDoAnuncioML(t);
   const og = t.match(/og:title"\s+content="[^"]*?- R\$ ([\d.]+(?:,\d{1,2})?)"/);
   if (og) return { preco: brl(og[1]), cupom };
@@ -156,8 +160,13 @@ export function asinDaOferta(o: OfertaPreco): string | null {
   for (const u of [o.url, o.affiliate_url]) { const m = u?.match(/amazon\.com\.br\/(?:[^?#]*\/)?(?:dp|gp\/product)\/([A-Z0-9]{10})/i); if (m) return m[1].toUpperCase(); }
   return null;
 }
-// meli.la (nosso link) abre a página/vitrine com o produto e o og:title traz o preço
-function urlProdutoML(o: OfertaPreco): string | null {
+// meli.la (nosso link) abre a página/vitrine com o produto e o og:title traz o preço.
+// 26/12 (banheira a R$ 559 no post e R$ 599 na loja): oferta do Telegram guarda em `url` a página do produto, que o ML
+// barra pra servidor (account-verification), então o preço nunca era conferido. O nosso link curto vem primeiro. Com
+// cupom de código o preço do post já é o preço com cupom, que a página não mostra: segue como antes.
+export function urlProdutoML(o: Pick<OfertaPreco, "url" | "affiliate_url" | "coupon_code">): string | null {
+  const curto = [o.url, o.affiliate_url].find((u) => u && /meli\.la/.test(u));
+  if (curto && !o.coupon_code) return curto;
   return [o.url, o.affiliate_url].find((u) => u && /meli\.la|mercadolivre\.com\.br/.test(u)) ?? null;
 }
 
@@ -204,7 +213,7 @@ export async function conferirPrecoAntesDePostar(db: DB, o: OfertaPreco): Promis
       loja = a?.preco ?? null;
     } else {
       const u = urlProdutoML(o);
-      const m = u ? await lerML(u) : { preco: null, cupom: null };
+      const m = u ? await lerML(u, o.title) : { preco: null, cupom: null };
       loja = m.preco;
       // o cupom lido agora manda (o guardado pode ter acabado); cupom_lido_ml fica gravado como prova da leitura
       if (loja != null) {

@@ -109,6 +109,9 @@ export function foraDoPerfil(perfilId: string | null | undefined, titulo: string
       if (/asf[aá]ltic/i.test(t)) return "material de construção";
       // 25/12: "Cobertor Casal Manta Cereja" saiu 14h17 na geral porque "manta" sozinha conta como sinal de bebê
       if (/manta|cobertor|edredo[mn]|coberdrom|len[cç]ol|len[cç][oó]is|colcha|cobre.?leito|jogo de cama|travesseiro|fronha/i.test(t) && /\bcasal\b|\bqueen\b|\bking\b|\bsof[aá]/i.test(t) && !/beb[eê]|\bbaby\b|infantil|ber[cç]o|rec[eé]m[- ]?nascid|amamenta|gestante|gr[aá]vid/i.test(t.replace(/(rosa|azul|verde|amarelo) beb[eê]/gi, ""))) return "cama de adulto";
+      // 26/12: "Banheira Gelo ... Crioterapia" (atleta) saiu 16h27 porque "banheira" sozinha conta como sinal de bebê;
+      // "Banheira Para Pássaros" e "Coleira Antiparasita ... 4 Meses" também passavam
+      if (/crioterapia|banheira.{0,25}\bgelo\b|antiparasit|antipulgas|\bcoleira\b|banheira.{0,25}(p[aá]ssaro|\baves?\b|\bpets?\b|cachorro|\bc[aã]es\b|\bgatos?\b)/i.test(t)) return "fora do tema (atleta ou bicho)";
       if (/retrovisor/i.test(t) && /enfeite|pingente|pendur|ornamento|amuleto|decora[cç]/i.test(t) && !/beb[eê]|\bbaby\b/i.test(t)) return "enfeite de carro";
       if (SINAL_BEBE.test(t)) return null;
       if (GADGET_MAE.test(t)) return null;
