@@ -112,6 +112,8 @@ export function foraDoPerfil(perfilId: string | null | undefined, titulo: string
       // 26/12: "Banheira Gelo ... Crioterapia" (atleta) saiu 16h27 porque "banheira" sozinha conta como sinal de bebê;
       // "Banheira Para Pássaros" e "Coleira Antiparasita ... 4 Meses" também passavam
       if (/crioterapia|banheira.{0,25}\bgelo\b|antiparasit|antipulgas|\bcoleira\b|banheira.{0,25}(p[aá]ssaro|\baves?\b|\bpets?\b|cachorro|\bc[aã]es\b|\bgatos?\b)/i.test(t)) return "fora do tema (atleta ou bicho)";
+      // 26/12: "Kit 20 Talheres Retrô Royal" (adulto) saiu 18h05 no canal porque "talher" sozinho conta como sinal de bebê
+      if (/talher/i.test(t) && !SINAL_BEBE.test(t.replace(/talher(es)?/gi, "")) && !/buba|refei[cç]|introdu[cç][aã]o alimentar|aprendizagem|treinamento|silicone|beb[eê]/i.test(t)) return "talher de adulto";
       if (/retrovisor/i.test(t) && /enfeite|pingente|pendur|ornamento|amuleto|decora[cç]/i.test(t) && !/beb[eê]|\bbaby\b/i.test(t)) return "enfeite de carro";
       if (SINAL_BEBE.test(t)) return null;
       if (GADGET_MAE.test(t)) return null;
