@@ -12,6 +12,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { foraDoPerfil } from "@/lib/regras-perfil";
+import { codigosDeCategoria } from "@/lib/cupom-do-dia";
 import { carregarBloqueios, motivoBloqueio } from "@/lib/bloqueados";
 import { lerRegras, categoriaDe, foraDasRegras } from "@/lib/regras-campanha";
 
@@ -144,6 +145,11 @@ const PALAVRAS = new Set(["UNICOS", "CUPONS", "OFERTA", "OFERTAS", "CORREE", "VO
 export const CODIGO_MORTO = new Set(["20OFFAMAZON"]);
 // 21/12 noite (revisão): palavras de 9+ letras ou com pedaço de código que passavam como código em anúncio de cupom
 const PALAVRA_SOLTA_2 = new Set(["SELECIONE", "RELAMPAGO", "BARATISSIMO", "PROMOCOES", "IMPERDIVEIS", "SUPERPRECO", "OFERTAZERA", "PRESENTES", "MAQUIAGEM", "PROGRESSIVO", "PRECINHO", "PROGRAME"]);
+/** 27/12: código lido na página de cupons do próprio ML é código de verdade (TACOMVC, 30%, ficou fora por parecer palavra). */
+export function codigoDaPagina(c: string): boolean {
+  const s = (c || "").toUpperCase();
+  return /^[A-Z0-9]{4,20}$/.test(s) && !CODIGO_MORTO.has(s);
+}
 export function codigoValido(c: string): boolean {
   const s = (c || "").toUpperCase();
   if (CODIGO_MORTO.has(s) || PALAVRA_SOLTA_2.has(s)) return false;
@@ -191,6 +197,7 @@ async function escolherCupons(db: DB, c: Camp, n: number, dayStart: string): Pro
   for (const o of lista) if (MORTO.test(`${o.title} ${o.extra_text} ${o.coupon_meta?.regra ?? ""}`)) codigosDe(o).forEach((k) => mortos.add(k));
 
   const Rc = lerRegras(c.regras);
+  const soCategoria = c.perfil_id === PERFIL_ID.maternas ? await codigosDeCategoria(db) : new Set<string>();
   const ids: string[] = [];
   for (const o of lista) {
     if (ids.length >= n) break;
@@ -208,7 +215,7 @@ async function escolherCupons(db: DB, c: Camp, n: number, dayStart: string): Pro
     }
     const brutos: string[] = o.coupon_meta?.codes?.length ? o.coupon_meta.codes : o.coupon_code ? [o.coupon_code] : [];
     const bons = [...new Set(brutos.map((k) => String(k).toUpperCase()).filter(codigoValido))];
-    if (!bons.length || bons.some((k) => usados.has(k) || mortos.has(k))) continue;
+    if (!bons.length || bons.some((k) => usados.has(k) || mortos.has(k) || soCategoria.has(`${o.coupon_meta?.loja ?? o.platform}:${k}`))) continue;
     // limpa os códigos-palavra da oferta (a legenda mostra só os bons)
     if (bons.length !== brutos.length) {
       await db.from("offers").update({ coupon_code: bons[0], coupon_meta: { ...(o.coupon_meta || {}), codes: bons } }).eq("id", o.id);

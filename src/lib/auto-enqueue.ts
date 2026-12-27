@@ -18,8 +18,9 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { escolherPorCategoria, codigoValido, type Categoria } from "@/lib/auto-categorias";
+import { escolherPorCategoria, codigoValido, codigoDaPagina, type Categoria } from "@/lib/auto-categorias";
 import { regraDoCodigo } from "@/lib/caption";
+import { codigosDeCategoria } from "@/lib/cupom-do-dia";
 import { tetoDoDia } from "@/lib/fim-de-semana";
 import { usaRotina, lojaRotina, lojasAtrasadas, inicioDaHora, totalDoDia, janelaRotina, horaBrt, lojasDaProximaHora, MAGALU_SO_CUPOM, type LojaRotina } from "@/lib/rotina";
 import { comPlantao, emPausaPlantao, plantaoHoje } from "@/lib/plantao";
@@ -706,18 +707,19 @@ async function listaCuponsMl(db: DB, c: AutoCampaign, dayStart: string): Promise
   for (const { offer: f } of (feitos ?? []) as any[])
     for (const k of [f?.coupon_code, ...(f?.coupon_meta?.codes ?? []), ...(Array.isArray(f?.coupon_meta?.lista) ? f.coupon_meta.lista.map((it: { codigo?: string }) => it?.codigo) : [])])
       if (k) mortos.add(String(k).toUpperCase());
+  if (c.perfil_id === PERFIL_MATERNAS) for (const k of await codigosDeCategoria(db)) if (k.startsWith("ml:")) mortos.add(k.slice(3));
   const codes: string[] = [], regras: string[] = [], links: string[] = [];
-  const add = (k: string, regra: string, link: string) => {
+  const add = (k: string, regra: string, link: string, daPagina = false) => {
     const code = String(k).toUpperCase();
     // código já na lista sem regra certa: aproveita a de outro canal
     const j = codes.indexOf(code);
     if (j >= 0 && !regras[j] && regra) regras[j] = regra;
-    if (codes.length >= 6 || j >= 0 || mortos.has(code) || !codigoValido(code)) return;
+    if (codes.length >= 6 || j >= 0 || mortos.has(code) || !(daPagina ? codigoDaPagina(code) : codigoValido(code))) return;
     codes.push(code); regras.push(regra); links.push(link);
   };
   for (const o of ml) {
     if (Array.isArray(o.coupon_meta?.lista) && o.coupon_meta.lista.length) {
-      for (const it of o.coupon_meta.lista) if (it?.codigo) add(it.codigo, [it.titulo, it.detalhe].filter(Boolean).join(", "), o.affiliate_url);
+      for (const it of o.coupon_meta.lista) if (it?.codigo) add(it.codigo, [it.titulo, it.detalhe].filter(Boolean).join(", "), o.affiliate_url, true);
     } else {
       for (const k of (o.coupon_meta?.codes?.length ? o.coupon_meta.codes : o.coupon_code ? [o.coupon_code] : [])) add(k, regraDoCodigo(o, k), o.affiliate_url);
     }

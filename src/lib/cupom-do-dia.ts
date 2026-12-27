@@ -39,6 +39,28 @@ function parseRegra(line: string): Omit<CupomDia, "loja" | "code"> | null {
   return { regra, cond, ...r };
 }
 
+const PERFIL_MATERNAS = "8e8332fa-ebd8-41d5-948f-21bb6cd27a97";
+/**
+ * 27/12: o MELIL9 saiu às 10h07 no aviso das Maternas como se valesse pra tudo. Um canal dizia "Válido em Decoração e
+ * Eletros" (o leitor mandou pro Lar) e outro repetiu o código sem dizer nada (caiu nas Maternas). Código que um canal
+ * marcou como de casa ou beleza (post de 1 código só, no perfil Lar ou Mãe) não vale como cupom geral.
+ * Post com vários códigos não conta: não dá pra saber qual deles é o da categoria.
+ */
+export async function codigosDeCategoria(db: SupabaseClient): Promise<Set<string>> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data } = await (db as any).from("offers").select("platform, coupon_code, coupon_meta")
+    .in("source", ["telegram", "whatsapp"]).eq("kind", "cupom").in("platform", ["shopee", "ml"])
+    .neq("perfil_id", PERFIL_MATERNAS)
+    .gte("created_at", new Date(Date.now() - 24 * 3600_000).toISOString()).limit(300);
+  const out = new Set<string>();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  for (const o of (data ?? []) as any[]) {
+    const ks: string[] = o.coupon_meta?.codes?.length ? o.coupon_meta.codes : o.coupon_code ? [o.coupon_code] : [];
+    if (ks.length === 1) out.add(`${o.platform}:${String(ks[0]).toUpperCase()}`);
+  }
+  return out;
+}
+
 /** Cupons gerais capturados nas últimas 24h, por loja (deduplicados por código). */
 export async function loadCuponsDoDia(db: SupabaseClient): Promise<CupomDia[]> {
   const since = new Date(Date.now() - 24 * 3600_000).toISOString();
@@ -61,6 +83,7 @@ export async function loadCuponsDoDia(db: SupabaseClient): Promise<CupomDia[]> {
     const b = CATEGORIA.test(l.replace(/lojas? oficia\w*|entregas? full/gi, "")) ? benef(l) : null;
     if (b) deCategoria.add(`${o.platform}:${b}`);
   }
+  const soCategoria = await codigosDeCategoria(db);
   const out = new Map<string, CupomDia>();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   for (const o of (data ?? []) as any[]) {
@@ -71,7 +94,7 @@ export async function loadCuponsDoDia(db: SupabaseClient): Promise<CupomDia[]> {
     const codes: string[] = o.coupon_meta?.codes?.length ? o.coupon_meta.codes : o.coupon_code ? [o.coupon_code] : [];
     const lines: string[] = String(o.coupon_meta?.regra || o.extra_text || "").split("\n").map((l: string) => l.trim()).filter(Boolean);
     codes.forEach((code, i) => {
-      if (out.has(`${o.platform}:${code}`)) return;
+      if (out.has(`${o.platform}:${code}`) || soCategoria.has(`${o.platform}:${String(code).toUpperCase()}`)) return;
       // regra do código: mesma posição quando bate 1:1; senão a linha que cita o código; senão (1 código) a 1ª regra válida
       const own = lines.find((l) => l.includes(code)) || (lines.length === codes.length ? lines[i] : codes.length === 1 ? lines.find((l) => parseRegra(l)) : undefined);
       const bn = own ? benef(own.replace(code, "")) : null;
