@@ -25,7 +25,7 @@ import { tetoDoDia } from "@/lib/fim-de-semana";
 import { usaRotina, lojaRotina, lojasAtrasadas, inicioDaHora, totalDoDia, janelaRotina, horaBrt, lojasDaProximaHora, MAGALU_SO_CUPOM, type LojaRotina } from "@/lib/rotina";
 import { comPlantao, emPausaPlantao, plantaoHoje } from "@/lib/plantao";
 import { caminhoDaUrl, pedirLeituraMagalu } from "@/lib/magalu";
-import { foraDoPerfil, MARCA_BOA, EQUIP, ALIMENTA, CASA, BELEZA, catDe } from "@/lib/regras-perfil";
+import { foraDoPerfil, SINAL_BEBE, MARCA_BOA, EQUIP, ALIMENTA, CASA, BELEZA, catDe } from "@/lib/regras-perfil";
 import { carregarBloqueios, motivoBloqueio } from "@/lib/bloqueados";
 import { lerRegras, categoriaDe, palavraQueCasou, temMarca, foraDasRegras, grupoLoja, type RegrasCampanha, type CategoriaRegra } from "@/lib/regras-campanha";
 
@@ -226,6 +226,21 @@ const META_ML_CARO = 0.12; // 10/Dez (Bruno: "aplique todos os ajustes"): 5% > 1
 const META_ML_BASICO = 0.08;
 const ML_BASICO = /bepantol|hipogl|desitin|pomada|sab[aã]o (l[ií]quido|em p[oó])|lava.?roupas|amaciante/i;
 const ehMlBasico = (o: Cand) => o.platform === "ml" && ML_BASICO.test(o.title || "") && (o.price_current ?? 0) > 0 && (o.price_current ?? 0) <= 130;
+// 27/12 (Garimpeira, Bruno: "Manda ver"): dezembro de 2025 x agora no ML. Sabão e pomada ocupavam 61 de 276 posts do ML e
+// deram R$ 38; algodão (42 itens em 2025) não saía e roupa quase não. Na geral das Maternas, só no ML: sabão 1 por dia,
+// pomada 1 por dia; as vagas vão pra algodão, brinquedo e roupa de bebê; oferta dos canais ou com cupom vai primeiro
+// (5,6 cliques por post x 3,5). Medir por clique por post do ML em 1 semana (04/01).
+const ML_SABAO = /sab[aã]o|lava.?roupas|amaciante|tira.?manchas/i;
+const ML_POMADA = /bepantol|hipogl|desitin|pomada|assadura/i;
+const TETO_ML_SABAO = 1, TETO_ML_POMADA = 1, PRECO_MAX_ALGODAO_ML = 50;
+const ALGODAO = /algod[aã]o (quadrado|hidr[oó]filo|em (disco|bola|rolo|quadrad))|quadrad(os?|inhos?) de algod|(discos?|bol(as|inhas)) de algod/i;
+const ROUPA_BEBE = /\bbod(y|ies)\b|macac[aã]o|mij[aã]o|conjunto|pijama|\bmeias?\b|sapatinho|camiseta|vestido|roupa/i;
+const soMlProduto = (o: { platform?: string | null; kind?: string | null }) => o.platform === "ml" && o.kind !== "cupom";
+const ML_VOLTA: { nome: string; util: number; fds: number; serve: (o: Cand) => boolean }[] = [
+  { nome: "algodao", util: 1, fds: 1, serve: (o) => ALGODAO.test(o.title || "") },
+  { nome: "brinquedo", util: 2, fds: 1, serve: (o) => BRINQUEDO.test(o.title || "") && /beb[eê]|infantil|montessori|chocalho|mordedor|m[oó]bile/i.test(o.title || "") && (o.price_current ?? 0) <= 150 },
+  { nome: "roupa", util: 2, fds: 1, serve: (o) => ROUPA_BEBE.test(o.title || "") && SINAL_BEBE.test(o.title || "") && !/mamadeira|fantasia|carnaval|juvenil/i.test(o.title || "") && (o.price_current ?? 0) <= 100 },
+];
 const BEBE_CARO = /cadeira (de|para) (carro|auto)|cadeirinha|beb[eê] conforto|bab[aá] eletr|carrinho de beb|carrinho (de )?passeio|ber[çc]o|banheira|cercadinho|andador|canguru|monitor/i;
 const ehMlCaro = (o: Cand) => o.platform === "ml" && BEBE_CARO.test(o.title || "") && (o.price_current ?? 0) >= 100;
 // 21/12 noite (simulação de 22/12: 3 bebê conforto Cosco e 2 berços Serenata no mesmo dia): no máx. 2 do mesmo tipo
@@ -245,7 +260,7 @@ const desconto = (o: Cand) =>
  *   Pra fralda/Amazon, prefere o @promocaozinha (fresco, últimas 6h); sem item dele, usa os coletores.
  *   Nunca repete o mesmo produto no mesmo dia.
  */
-async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: string): Promise<Cand[]> {
+export async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: string): Promise<Cand[]> {
   // o que o automático já pôs hoje (publicado + na fila)
   const { data: hoje } = await db
     .from("publication_queue")
@@ -294,6 +309,9 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     for (const r of (hoje ?? []) as any[]) if (r.offer && precoMl(r.offer) > 200 && (r.status === "pending" || r.status === "publishing" || (r.status === "published" && r.published_at >= h0))) mlCaroHora++;
   }
+  let nMlSabao = feitos.filter((o) => soMlProduto(o) && ML_SABAO.test(o.title || "")).length;
+  let nMlPomada = feitos.filter((o) => soMlProduto(o) && ML_POMADA.test(o.title || "")).length;
+  const nVolta = new Map(ML_VOLTA.map((v) => [v.nome, feitos.filter((o) => soMlProduto(o) && v.serve(o as Cand)).length]));
   let nMlBasico = feitos.filter((o) => ehMlBasico(o as Cand)).length;
   let fraldas = feitos.filter((o) => isFralda(o.title)).length;
   let amazons = feitos.filter((o) => o.platform === "amazon").length;
@@ -445,6 +463,7 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
     // 25/Nov (Bruno: "aplica a correção em tudo"): regra única do perfil, igual nos grupos e canais (regras-perfil.ts)
     if (o.kind !== "cupom" && foraDoPerfil(c.perfil_id, tt)) return false;
     if (ehMlCaro(o) && !caroVaria(o)) return false;
+    if (rotina && soMlProduto(o) && ((ALGODAO.test(tt) && (o.price_current ?? 0) > PRECO_MAX_ALGODAO_ML) || (ML_SABAO.test(tt) && nMlSabao >= TETO_ML_SABAO) || (ML_POMADA.test(tt) && nMlPomada >= TETO_ML_POMADA))) return false;
     if (maternas && (c.categoria ?? "geral") === "geral" && precoMl(o) > 200) {
       const p = precoMl(o);
       if (p > 700 || mlAcima200 >= 4 || (p > 500 && mlAcima500 >= 1) || (rotina && mlCaroHora >= 1)) return false;
@@ -535,6 +554,16 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
       let o: Cand | null = null;
       if (lojaFiltro === "shopee") { const i = poolCampeao.findIndex((x) => daLoja(x) && !jaFoi(x) && permitido(x)); if (i >= 0) { o = poolCampeao.splice(i, 1)[0]; nCampeoes++; } }
       if (!o && lojaFiltro === "amazon" && brtHour() === 8) o = pega((x) => isFralda(x.title));
+      // 27/12: no ML, oferta dos canais ou com cupom primeiro; depois as famílias que vendiam, espalhadas pelo dia
+      if (!o && lojaFiltro === "ml") {
+        o = pega((x) => x.source === "telegram" || !!x.coupon_code);
+        const { ini, fim } = janelaRotina(), util = totalDoDia() > 40;
+        const parte = Math.min(1, Math.max(0, (horaBrt() + 1 - ini) / (fim - ini)));
+        if (!o) for (const v of ML_VOLTA) {
+          if ((nVolta.get(v.nome) ?? 0) >= Math.ceil((util ? v.util : v.fds) * parte)) continue;
+          o = pega(v.serve); if (o) break;
+        }
+      }
       if (!o && poolCampeao.length && nCampeoes / t < META_CAMPEAO) {
         const i = poolCampeao.findIndex((x) => daLoja(x) && !jaFoi(x) && permitido(x)); // 12/Nov: teto de fralda vale pro campeão também
         if (i >= 0) { o = poolCampeao.splice(i, 1)[0]; nCampeoes++; }
@@ -610,6 +639,7 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
     if (precoMl(o) > 200) { mlAcima200++; mlCaroHora++; if (precoMl(o) > 500) mlAcima500++; }
     if (ehMlCaro(o)) { nMlCaro++; const k = tipoCaro(o.title); tiposCaro.set(k, (tiposCaro.get(k) ?? 0) + 1); }
     if (ehMlBasico(o)) nMlBasico++;
+    if (soMlProduto(o)) { const tt = o.title || ""; if (ML_SABAO.test(tt)) nMlSabao++; if (ML_POMADA.test(tt)) nMlPomada++; for (const v of ML_VOLTA) if (v.serve(o)) nVolta.set(v.nome, (nVolta.get(v.nome) ?? 0) + 1); }
     if (o.geek) nGeek++;
   }
   return escolhidos;

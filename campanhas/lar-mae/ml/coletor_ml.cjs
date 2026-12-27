@@ -25,6 +25,13 @@ const BUSCAS_ML = ['cadeira de alimentacao burigotto', 'cadeira de alimentacao m
 // 10/12 (Bruno: "colocar mais posts lá, não simplesmente cortar"): básico de bebê que vende no ML, R$ 10 a 130.
 const BUSCAS_BASICO = ['pomada bepantol baby', 'pomada hipoglos bebe', 'pomada desitin bebe', 'sabao liquido roupa de bebe', 'sabao liquido omo puro cuidado', 'amaciante bebe', 'amaciante comfort puro cuidado', 'lava roupas ola baby'];
 const BASICO_OK = /bepantol|hipogl|desitin|sab[aã]o|lava.?roupas|amaciante/i;
+// 27/12 (Garimpeira, Bruno: "Manda ver"): o que vendia no ML em dez/2025 e o robô nem buscava. 1 de algodão e 1 de
+// brinquedo ou roupa por rodada; só com nota boa (ou sem nota no card).
+const BUSCAS_ALGODAO = ['algodao quadrado bebe', 'algodao em quadrados', 'algodao hidrofilo bebe', 'quadrados de algodao higiene bebe'];
+const BUSCAS_VOLTA = ['brinquedo montessori bebe', 'chocalho bebe', 'mordedor bebe', 'mobile berco bebe', 'brinquedo educativo bebe', 'kit body bebe', 'kit mijao bebe', 'macacao bebe algodao', 'pijama bebe', 'kit meia bebe', 'conjunto bebe verao'];
+const ALGODAO_OK = /algod[aã]o (quadrado|hidr[oó]filo|em (disco|bola|rolo|quadrad))|quadrad(os?|inhos?) de algod|(discos?|bol(as|inhas)) de algod/i;
+const VOLTA_OK = /brinquedo|montessori|chocalho|mordedor|m[oó]bile|pel[uú]cia|\bbod(y|ies)\b|mij[aã]o|macac[aã]o|pijama|\bmeias?\b|conjunto/i;
+const BEBE_OK = /beb[eê]|infantil|rec[eé]m/i;
 const MARCA_BOA = /burigotto|galzerano|cosco|kiddo|maxi ?baby|voyage|safety 1st|chicco|fisher.?price|clingo|motorola|philips|avent|infanti\b|tutti baby|multikids|mastela|dican|\bkuka\b|lillo|\bnuk\b|\bmam\b|tommee|dr\.? ?brown|medela|lansinoh|carter|pimpolho|hering|\bbuba\b|munchkin|skip ?hop|\bjoie\b|graco|maxi-?cosi|abc design|litet|intelbras|bright starts|baby einstein/i;
 const args = process.argv.slice(2).map(a => `ofertas-${a}`).filter(a => CATS[a]);
 const perfis = args.length ? args : Object.keys(CATS);
@@ -118,6 +125,11 @@ async function gerarLinks(page, urls) {
         const lb = (await lerOfertas(page, 'https://lista.mercadolivre.com.br/' + kb.replace(/ /g, '-'))).filter(p => BASICO_OK.test(p.titulo) && p.preco >= 10 && p.preco <= 130).slice(0, 8);
         prods.push(...lb);
         console.log(perfil, 'basico', kb, lb.length);
+        for (const [q, ok, max] of [[sorteia(BUSCAS_ALGODAO, 1)[0], t => ALGODAO_OK.test(t), 50], [sorteia(BUSCAS_VOLTA, 1)[0], t => VOLTA_OK.test(t) && BEBE_OK.test(t), 130]]) {
+          const lv = (await lerOfertas(page, 'https://lista.mercadolivre.com.br/' + q.replace(/ /g, '-'))).filter(p => ok(p.titulo) && p.preco >= 10 && p.preco <= max && (p.nota == null || p.nota >= 4.5)).slice(0, 8);
+          prods.push(...lv);
+          console.log(perfil, 'volta', q, lv.length);
+        }
       }
       const unicos = [...new Map(prods.map(p => [p.mlb, p])).values()];
       if (!unicos.length) { console.log(perfil, 'nada (captcha?)'); continue; }
