@@ -232,7 +232,7 @@ const ehMlBasico = (o: Cand) => o.platform === "ml" && ML_BASICO.test(o.title ||
 // (5,6 cliques por post x 3,5). Medir por clique por post do ML em 1 semana (04/01).
 const ML_SABAO = /sab[aã]o|lava.?roupas|amaciante|tira.?manchas/i;
 const ML_POMADA = /bepantol|hipogl|desitin|pomada|assadura/i;
-const TETO_ML_SABAO = 1, TETO_ML_POMADA = 1, PRECO_MAX_ALGODAO_ML = 50;
+const TETO_ML_SABAO = 1, TETO_ML_POMADA = 1, TETO_ML_ALGODAO = 1, PRECO_MAX_ALGODAO_ML = 50; // algodão: 27/12 saíram 2 no 1º dia, a vaga garantia 1 mas não limitava
 const ALGODAO = /algod[aã]o (quadrado|hidr[oó]filo|em (disco|bola|rolo|quadrad))|quadrad(os?|inhos?) de algod|(discos?|bol(as|inhas)) de algod/i;
 const ROUPA_BEBE = /\bbod(y|ies)\b|macac[aã]o|mij[aã]o|conjunto|pijama|\bmeias?\b|sapatinho|camiseta|vestido|roupa/i;
 const soMlProduto = (o: { platform?: string | null; kind?: string | null }) => o.platform === "ml" && o.kind !== "cupom";
@@ -463,7 +463,7 @@ export async function escolherOfertas(db: DB, c: AutoCampaign, n: number, daySta
     // 25/Nov (Bruno: "aplica a correção em tudo"): regra única do perfil, igual nos grupos e canais (regras-perfil.ts)
     if (o.kind !== "cupom" && foraDoPerfil(c.perfil_id, tt)) return false;
     if (ehMlCaro(o) && !caroVaria(o)) return false;
-    if (rotina && soMlProduto(o) && ((ALGODAO.test(tt) && (o.price_current ?? 0) > PRECO_MAX_ALGODAO_ML) || (ML_SABAO.test(tt) && nMlSabao >= TETO_ML_SABAO) || (ML_POMADA.test(tt) && nMlPomada >= TETO_ML_POMADA))) return false;
+    if (rotina && soMlProduto(o) && ((ALGODAO.test(tt) && ((o.price_current ?? 0) > PRECO_MAX_ALGODAO_ML || (nVolta.get("algodao") ?? 0) >= TETO_ML_ALGODAO)) || (ML_SABAO.test(tt) && nMlSabao >= TETO_ML_SABAO) || (ML_POMADA.test(tt) && nMlPomada >= TETO_ML_POMADA))) return false;
     if (maternas && (c.categoria ?? "geral") === "geral" && precoMl(o) > 200) {
       const p = precoMl(o);
       if (p > 700 || mlAcima200 >= 4 || (p > 500 && mlAcima500 >= 1) || (rotina && mlCaroHora >= 1)) return false;
