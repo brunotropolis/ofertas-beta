@@ -97,7 +97,9 @@ export async function loadCuponsDoDia(db: SupabaseClient): Promise<CupomDia[]> {
     codes.forEach((code, i) => {
       if (out.has(`${o.platform}:${code}`) || soCategoria.has(`${o.platform}:${String(code).toUpperCase()}`)) return;
       // regra do código: mesma posição quando bate 1:1; senão a linha que cita o código; senão (1 código) a 1ª regra válida
-      const own = lines.find((l) => l.includes(code)) || (lines.length === codes.length ? lines[i] : codes.length === 1 ? lines.find((l) => parseRegra(l)) : undefined);
+      // 27/12: post com vários descontos e 1 código só (os outros se perderam) não diz qual desconto é o dele: não adivinha
+      const varios = new Set(lines.map((l) => l.match(/(?:R\$\s*[\d.]+|\d{1,2}\s*%)\s*(?:de\s*)?OFF/i)?.[0].replace(/\s/g, "").toUpperCase()).filter(Boolean)).size > 1;
+      const own = lines.find((l) => l.includes(code)) || (lines.length === codes.length ? lines[i] : codes.length === 1 && !varios ? lines.find((l) => parseRegra(l)) : undefined);
       const bn = own ? benef(own.replace(code, "")) : null;
       if (bn && deCategoria.has(`${o.platform}:${bn}`)) return;
       const r = own ? parseRegra(own.replace(code, "")) : null;

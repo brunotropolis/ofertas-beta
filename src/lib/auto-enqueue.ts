@@ -18,7 +18,7 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { escolherPorCategoria, codigoValido, codigoDaPagina, type Categoria } from "@/lib/auto-categorias";
+import { escolherPorCategoria, codigoComRegra, codigoDaPagina, type Categoria } from "@/lib/auto-categorias";
 import { regraDoCodigo, qtyFromTitle } from "@/lib/caption";
 import { codigosDeCategoria } from "@/lib/cupom-do-dia";
 import { tetoDoDia } from "@/lib/fim-de-semana";
@@ -749,20 +749,20 @@ async function listaCuponsMl(db: DB, c: AutoCampaign, dayStart: string): Promise
   if (c.perfil_id === PERFIL_MATERNAS) for (const k of await codigosDeCategoria(db)) if (k.startsWith("ml:")) mortos.add(k.slice(3));
   const TEM_MINIMO = /acima de|a partir de|m[ií]nim|compras? de|\bem R\$/i;
   const codes: string[] = [], regras: string[] = [], links: string[] = [];
-  const add = (k: string, regra: string, link: string, daPagina = false) => {
+  const add = (k: string, regra: string, link: string, daPagina = false, texto: string | null = null) => {
     const code = String(k).toUpperCase();
     // código já na lista sem regra certa: aproveita a de outro canal
     const j = codes.indexOf(code);
     // 27/12: ou troca a regra que não diz a compra mínima pela que diz (MELIOI saiu "10% OFF limite R$40", sem os R$ 159)
     if (j >= 0 && regra && (!regras[j] || (!TEM_MINIMO.test(regras[j]) && TEM_MINIMO.test(regra)))) regras[j] = regra;
-    if (codes.length >= 6 || j >= 0 || mortos.has(code) || !(daPagina ? codigoDaPagina(code) : codigoValido(code))) return;
+    if (codes.length >= 6 || j >= 0 || mortos.has(code) || !(daPagina ? codigoDaPagina(code) : codigoComRegra(code, texto))) return;
     codes.push(code); regras.push(regra); links.push(link);
   };
   for (const o of ml) {
     if (Array.isArray(o.coupon_meta?.lista) && o.coupon_meta.lista.length) {
       for (const it of o.coupon_meta.lista) if (it?.codigo) add(it.codigo, [it.titulo, it.detalhe].filter(Boolean).join(", "), o.affiliate_url, true);
     } else {
-      for (const k of (o.coupon_meta?.codes?.length ? o.coupon_meta.codes : o.coupon_code ? [o.coupon_code] : [])) add(k, regraDoCodigo(o, k), o.affiliate_url);
+      for (const k of (o.coupon_meta?.codes?.length ? o.coupon_meta.codes : o.coupon_code ? [o.coupon_code] : [])) add(k, regraDoCodigo(o, k), o.affiliate_url, false, o.coupon_meta?.regra);
     }
   }
   if (codes.length < 2) return "poucos do ML";

@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { parseOrError } from "@/lib/schemas";
 import { createHash } from "crypto";
-import { codigoValido, codigoDaPagina } from "@/lib/auto-categorias";
+import { codigoComRegra, codigoDaPagina } from "@/lib/auto-categorias";
 import { ehMagalu, lerMagalu, magaluAfiliado, magaluCaminho, pedirLeituraMagalu, urlMagalu } from "@/lib/magalu";
 
 export const runtime = "nodejs";
@@ -233,10 +233,10 @@ export async function POST(request: Request) {
   // ── Cupom: limpa "códigos" que são palavra da frase do canal (ESGOTANDO, NESSE, NCIO…)
   //    e usa a arte da loja como foto (cupom não tem produto → card e post ficavam sem imagem) ──
   if (p.kind === "cupom") {
-    const meta = (p.coupon_meta ?? {}) as { codes?: string[]; loja?: string; lista?: { codigo?: string | null }[] };
+    const meta = (p.coupon_meta ?? {}) as { codes?: string[]; loja?: string; lista?: { codigo?: string | null }[]; regra?: string | null };
     const brutos = (meta.codes?.length ? meta.codes : p.coupon_code ? [p.coupon_code] : []).map((c) => String(c).toUpperCase());
     const daPagina = new Set((Array.isArray(meta.lista) ? meta.lista : []).map((it) => String(it?.codigo ?? "").toUpperCase()).filter(Boolean));
-    const bons = [...new Set(brutos.filter((k) => (daPagina.has(k) ? codigoDaPagina(k) : codigoValido(k))))];
+    const bons = [...new Set(brutos.filter((k) => (daPagina.has(k) ? codigoDaPagina(k) : codigoComRegra(k, meta.regra))))];
     p.coupon_meta = { ...meta, codes: bons };
     p.coupon_code = bons[0] ?? null;
     if (!p.image_url) p.image_url = imagemCupom(meta.loja || p.platform);

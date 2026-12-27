@@ -168,6 +168,16 @@ export function codigoValido(c: string): boolean {
   if (s.includes("MELI") && s.length >= 6) return true;
   return s.length >= 9;
 }
+/**
+ * 27/12: MILIKBS e VADSJYE (só letras, sem pedaço conhecido) eram jogados fora. Quando a linha do canal traz o desconto e
+ * termina em ": CODIGO" ("R$15 OFF acima de R$119: MILIKBS"), é código. Medido de 13 a 27/12: 29 códigos, nenhum falso.
+ */
+export function codigoComRegra(c: string, regra?: string | null): boolean {
+  if (codigoValido(c)) return true;
+  const s = (c || "").toUpperCase();
+  if (!/^[A-Z0-9]{5,20}$/.test(s) || CODIGO_MORTO.has(s) || PALAVRAS.has(s) || PALAVRA_SOLTA.has(s) || PALAVRA_SOLTA_2.has(s) || /(.)\1{2,}/.test(s)) return false;
+  return String(regra ?? "").split("\n").some((l) => /(R\$\s*\d|\d\s*%).*\bOFF\b.*R\$\s*\d/i.test(l) && l.match(/:\s*\*?([A-Z0-9]{5,20})\*?\s*$/)?.[1] === s);
+}
 // pedaços que aparecem nos códigos reais (medido nos cupons de 12–27/Out)
 const PEDACOS_CODIGO = ["MELI", "OFF", "NOML", "HOJE", "TECH", "PROMO", "CUPO", "DESCONTO", "OFERTA", "RESGATE", "SITE", "CLUB", "VALE", "MIMO", "COMPRA", "ECONOMIA", "ACHADO", "SUPER", "TOP", "AQUI", "LOJA", "ESTOQUE", "CARRINHO", "GARANTE"];
 // palavras soltas que os canais escrevem em CAIXA ALTA e passavam como código
@@ -214,7 +224,7 @@ async function escolherCupons(db: DB, c: Camp, n: number, dayStart: string): Pro
       continue;
     }
     const brutos: string[] = o.coupon_meta?.codes?.length ? o.coupon_meta.codes : o.coupon_code ? [o.coupon_code] : [];
-    const bons = [...new Set(brutos.map((k) => String(k).toUpperCase()).filter(codigoValido))];
+    const bons = [...new Set(brutos.map((k) => String(k).toUpperCase()).filter((k) => codigoComRegra(k, o.coupon_meta?.regra)))];
     if (!bons.length || bons.some((k) => usados.has(k) || mortos.has(k) || soCategoria.has(`${o.coupon_meta?.loja ?? o.platform}:${k}`))) continue;
     // limpa os códigos-palavra da oferta (a legenda mostra só os bons)
     if (bons.length !== brutos.length) {
