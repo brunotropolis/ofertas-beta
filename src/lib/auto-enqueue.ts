@@ -19,7 +19,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { escolherPorCategoria, codigoValido, codigoDaPagina, type Categoria } from "@/lib/auto-categorias";
-import { regraDoCodigo } from "@/lib/caption";
+import { regraDoCodigo, qtyFromTitle } from "@/lib/caption";
 import { codigosDeCategoria } from "@/lib/cupom-do-dia";
 import { tetoDoDia } from "@/lib/fim-de-semana";
 import { usaRotina, lojaRotina, lojasAtrasadas, inicioDaHora, totalDoDia, janelaRotina, horaBrt, lojasDaProximaHora, MAGALU_SO_CUPOM, type LojaRotina } from "@/lib/rotina";
@@ -161,6 +161,14 @@ const MONTADA_MS = 15 * 60_000; // 21/12: oferta montada do Promoçãozinha só 
 const CANAL_REF = "@promocaozinha"; // canal do Telegram mais parecido com o grupo real
 const CANAL_FRESCO_MS = 6 * 3600_000; // item do canal vale se chegou nas últimas 6h (canal parado → cai nos coletores)
 const isFralda = (t: string | null) => /\bfralda/i.test(t || "");
+// 27/12 (Bruno: "pode"): na geral das Maternas, fralda acima de R$ 3 a unidade não sai (saiu Pampers Overnight a R$ 7,59 cada;
+// as comuns custam de R$ 0,93 a R$ 2,02). Só quando o título diz a quantidade. Kit: multiplica pelos pacotes, pra não barrar à toa.
+const MAX_POR_FRALDA = 3;
+export const fraldaCara = (o: { title?: string | null; price_current?: number | null }) => {
+  const t = o.title || "", q = isFralda(t) && !/\s\+\s/.test(t) ? qtyFromTitle(t) : null; // "+ creme": o preço não é só da fralda
+  const kit = +(t.match(/\bkit (?:com |c\/ ?)?(\d)\b/i)?.[1] ?? 1) || 1;
+  return !!q && (o.price_current ?? 0) / (q * kit) > MAX_POR_FRALDA;
+};
 /** código do produto na loja (ASIN / item Shopee / MLB) — o mesmo produto vem com nome diferente do Telegram e do coletor */
 const idProduto = (url: string | null | undefined): string | null => {
   const u = url || "";
@@ -478,6 +486,7 @@ export async function escolherOfertas(db: DB, c: AutoCampaign, n: number, daySta
     if (o.kind !== "cupom" && motivoBloqueio(bloqueios, c.perfil_id, o)) return false;
     // 21/12 rotina: o teto de fralda conta sobre o dia planejado (a equipe concentrava fralda às 8h: 69% dos posts da hora,
     // 22% do dia); contado sobre o que já saiu, travava na 2ª fralda da manhã
+    if (maternas && (c.categoria ?? "geral") === "geral" && o.kind !== "cupom" && fraldaCara(o)) return false;
     if (isFralda(tt) && (!FRALDA_BOA.test(tt) || fraldas / (rotina ? Math.max(t, totalDoDia()) : t) >= TETO_FRALDA)) return false;
     const noDia = rotina ? Math.max(t, totalDoDia()) : t;
     if (ehAmamenta(tt) && !ehGadget(tt) && nAmamenta / noDia >= (rotina ? TETO_AMAMENTA_ROTINA : TETO_AMAMENTA)) return false;
