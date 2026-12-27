@@ -516,7 +516,20 @@ async function processarPosts(ctx, res, fresh, origem) {
         let perfisCupom = ["ofertas-maternas"];
         if (CUPOM_FORA.test(p.text) && !BABY.test(p.text)) {
           const pc = perfilCasaOuBeleza(p.text);
-          if (!pc) { res.fora_nicho++; continue; }
+          if (!pc) {
+            // 27/12: "MELIOI" era só de Moda e Bem-Estar num canal; esse post caía fora e o código seguia como geral pelos
+            // outros canais. Agora vai pro painel só como marca de "código de categoria" (nunca é postado).
+            const ks = extractCodes(p.text);
+            const { loja, affiliate_url } = ks.length === 1 ? await couponLink(ctx, p) : {};
+            if (affiliate_url && (loja === "ml" || loja === "shopee")) res.enviados.push({
+              source: origem.source, source_channel: origem.canal, kind: "cupom", perfil: "ofertas-maternas",
+              source_ref: `tgcupom_${loja}_${ks[0]}_${brtStamp(p.time)}_categoria`,
+              platform: loja, url: affiliate_url, affiliate_url, title: `Cupom ${LOJA_NOME[loja]} de categoria (não postar)`,
+              image_url: null, coupon_code: ks[0], extra_text: null,
+              coupon_meta: { codes: ks, loja, so_categoria: true, post: origem.postUrl(p) },
+            });
+            res.fora_nicho++; continue;
+          }
           perfisCupom = [pc];
         }
         const codes = extractCodes(p.text);

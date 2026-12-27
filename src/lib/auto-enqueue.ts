@@ -360,7 +360,7 @@ async function escolherOfertas(db: DB, c: AutoCampaign, n: number, dayStart: str
       .gte("created_at", new Date(Date.now() - 48 * 3600_000).toISOString())
       .order("created_at", { ascending: false }).limit(300),
     dupla
-      ? db.from("offers").select(campos).eq("perfil_id", c.perfil_id!).eq("status", "draft").eq("kind", "cupom")
+      ? db.from("offers").select(campos).eq("perfil_id", c.perfil_id!).eq("status", "draft").eq("kind", "cupom").is("coupon_meta->>so_categoria", null)
           .eq("source", "telegram").not("affiliate_url", "is", null).gte("created_at", fresco)
           .order("created_at", { ascending: false }).limit(100)
       : Promise.resolve({ data: [] }),

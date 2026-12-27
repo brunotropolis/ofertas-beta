@@ -50,7 +50,8 @@ export async function codigosDeCategoria(db: SupabaseClient): Promise<Set<string
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data } = await (db as any).from("offers").select("platform, coupon_code, coupon_meta")
     .in("source", ["telegram", "whatsapp"]).eq("kind", "cupom").in("platform", ["shopee", "ml"])
-    .neq("perfil_id", PERFIL_MATERNAS)
+    // 27/12: ou a marca que o leitor manda quando a categoria não é de nenhum grupo nosso (moda, games...)
+    .or(`perfil_id.neq.${PERFIL_MATERNAS},coupon_meta->>so_categoria.eq.true`)
     .gte("created_at", new Date(Date.now() - 24 * 3600_000).toISOString()).limit(300);
   const out = new Set<string>();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

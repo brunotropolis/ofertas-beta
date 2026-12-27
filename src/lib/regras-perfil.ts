@@ -88,7 +88,7 @@ export const proibidoNbcal = (t: string) => NBCAL.test(t) && !NBCAL_ACESSORIO.te
 // 23/12 (Bruno: "pode por favor"): às 8h30 saiu "Termômetro Infravermelho Culinário" na geral. Fica o de febre e o de
 // banho; sai o de cozinha/alimento sempre, e o de ambiente quando não diz que é de bebê, febre ou banho.
 const TERMO_COZINHA = /culin[aá]ri|cozinha|churrasc|\bcarnes?\b|\bforno\b|confeitar|espeto/i;
-const TERMO_CASA = /aliment|ambiente|higr[oô]metro|umidade|geladeira|freezer|piscina|aqu[aá]rio|industrial|\bvinho/i;
+const TERMO_CASA = /aliment|ambiente|higr[oô]metro|umidade|geladeira|freezer|piscina|aqu[aá]rio|industrial|\bvinho|chaleira|cafeteira|\bbule\b/i; // 27/12: "Chaleira Elétrica Oster ... Termômetro Integrado" passava
 export function termometroDeCasa(t: string): boolean {
   if (!/term[oô]metro|higr[oô]metro/i.test(t)) return false;
   return TERMO_COZINHA.test(t) || (TERMO_CASA.test(t) && !/beb[eê]|\bbaby\b|infantil|febre|corporal|\btesta\b|ouvido|banho|banheira/i.test(t));
