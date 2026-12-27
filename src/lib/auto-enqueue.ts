@@ -738,12 +738,14 @@ async function listaCuponsMl(db: DB, c: AutoCampaign, dayStart: string): Promise
     for (const k of [f?.coupon_code, ...(f?.coupon_meta?.codes ?? []), ...(Array.isArray(f?.coupon_meta?.lista) ? f.coupon_meta.lista.map((it: { codigo?: string }) => it?.codigo) : [])])
       if (k) mortos.add(String(k).toUpperCase());
   if (c.perfil_id === PERFIL_MATERNAS) for (const k of await codigosDeCategoria(db)) if (k.startsWith("ml:")) mortos.add(k.slice(3));
+  const TEM_MINIMO = /acima de|a partir de|m[ií]nim|compras? de|\bem R\$/i;
   const codes: string[] = [], regras: string[] = [], links: string[] = [];
   const add = (k: string, regra: string, link: string, daPagina = false) => {
     const code = String(k).toUpperCase();
     // código já na lista sem regra certa: aproveita a de outro canal
     const j = codes.indexOf(code);
-    if (j >= 0 && !regras[j] && regra) regras[j] = regra;
+    // 27/12: ou troca a regra que não diz a compra mínima pela que diz (MELIOI saiu "10% OFF limite R$40", sem os R$ 159)
+    if (j >= 0 && regra && (!regras[j] || (!TEM_MINIMO.test(regras[j]) && TEM_MINIMO.test(regra)))) regras[j] = regra;
     if (codes.length >= 6 || j >= 0 || mortos.has(code) || !(daPagina ? codigoDaPagina(code) : codigoValido(code))) return;
     codes.push(code); regras.push(regra); links.push(link);
   };
