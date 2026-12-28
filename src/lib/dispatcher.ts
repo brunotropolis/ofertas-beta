@@ -328,6 +328,23 @@ function waParaTelegramHtml(text: string): string {
     .replace(/(^|[\s(])~([^~\n]+)~(?=$|[\s).,!?:;])/gm, "$1<s>$2</s>");
 }
 
+/** Falha antes de a conexão abrir: a mensagem com certeza não saiu, então repetir não duplica post. */
+const TG_SEM_CONEXAO = new Set(["UND_ERR_CONNECT_TIMEOUT", "ETIMEDOUT", "ECONNREFUSED", "ENETUNREACH", "EHOSTUNREACH", "ENOTFOUND", "EAI_AGAIN"]);
+
+/** 28/12: "fetch failed" perdia o post no canal. Tenta até 3x só quando nem conectou; o motivo vai pro publication_log. */
+async function fetchTelegram(url: string, init: RequestInit): Promise<Response> {
+  for (let n = 1; ; n++) {
+    try {
+      return await fetch(url, init);
+    } catch (e) {
+      const causa = (e as { cause?: { code?: string; errors?: { code?: string }[] } })?.cause;
+      const codigo = causa?.code ?? causa?.errors?.[0]?.code ?? "";
+      if (n >= 3 || !TG_SEM_CONEXAO.has(codigo)) throw new Error(`Telegram sem conexão (${codigo || "sem código"}, tentativa ${n})`);
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+  }
+}
+
 async function sendTelegram(chatId: string, text: string, offer: Offer) {
   if (!TG_TOKEN) throw new Error("TELEGRAM_BOT_OFERTAS não configurado");
   // "> " no começo da linha é citação no WhatsApp, no Telegram aparece cru → tira; rodapé pra quem recebe encaminhado entrar
@@ -338,7 +355,7 @@ async function sendTelegram(chatId: string, text: string, offer: Offer) {
   const [metodo, body] = foto && html.length <= 1024
     ? ["sendPhoto", { chat_id: chatId, photo: foto, caption: html, parse_mode: "HTML" }]
     : ["sendMessage", { chat_id: chatId, text: html, parse_mode: "HTML", link_preview_options: { is_disabled: false } }];
-  const res = await fetch(`https://api.telegram.org/bot${TG_TOKEN}/${metodo}`, {
+  const res = await fetchTelegram(`https://api.telegram.org/bot${TG_TOKEN}/${metodo}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
