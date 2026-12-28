@@ -45,14 +45,22 @@ async function lerOfertas(page, cat) {
     const preco = el => { if (!el) return null; const f = el.querySelector('.andes-money-amount__fraction')?.textContent; if (!f) return null; const c = el.querySelector('.andes-money-amount__cents')?.textContent || '00'; return parseFloat(f.replace(/\./g, '') + '.' + c); };
     return [...document.querySelectorAll('div.poly-card')].map(card => {
       const a = card.querySelector('a.poly-component__title') || [...card.querySelectorAll('a[href*="MLB"]')].find(x => !/click1/.test(x.href));
-      const href = a?.href || ''; const m = href.match(/MLB-?(\d{6,})/i);
+      const href = a?.href || '';
+      // 28/12: código do PRÓPRIO produto. Antes pegava o 1º "MLB" do endereço, que em /up/MLBU... é o da campanha (deal):
+      // vários produtos viravam 1 só. Patrocinado (click1) vinha com o rastreio do anúncio e o ML recusava ("sem_link").
+      const caminho = href.split('?')[0].split('#')[0]; const patro = /\/\/click\d*\./.test(href);
+      const item = (href.match(/[?&#]wid=MLB(\d{6,})/) || href.match(/item_id(?:%3A|:)MLB(\d{6,})/i) || [])[1];
+      const catalogo = patro && (href.match(/[?&#]searchVariation=MLB(\d{6,})/) || [])[1];
+      const doCaminho = !patro && (caminho.match(/MLB-?(\d{6,})/i) || [])[1];
+      const cod = doCaminho || catalogo || item; const m = cod && [0, cod];
+      const url = patro ? (item ? 'https://produto.mercadolivre.com.br/MLB-' + item + '-_JM' : '') : caminho;
       const img = card.querySelector('img'); const src = img?.getAttribute('data-src') || img?.src || '';
       const atual = card.querySelector('.poly-price__current'); const antes = card.querySelector('s.andes-money-amount--previous');
       const desc = (card.querySelector('.andes-money-amount__discount')?.textContent || '').match(/(\d+)%/);
       const txt = card.innerText;
-      return { mlb: m ? 'MLB' + m[1] : null, url: href.split('?')[0].split('#')[0], titulo: (a?.textContent || '').trim(), imagem: /^https:\/\/http2\.mlstatic/.test(src) ? src.split('?')[0].replace(/\.webp$/i, '.jpg') : null,
+      return { mlb: m ? 'MLB' + m[1] : null, url, titulo: (a?.textContent || '').trim(), imagem: /^https:\/\/http2\.mlstatic/.test(src) ? src.split('?')[0].replace(/\.webp$/i, '.jpg') : null,
         preco: preco(atual), de: preco(antes), desconto: desc ? +desc[1] : null, full: /FULL/.test(txt), internacional: /compra internacional|envio internacional/i.test(txt), frete: /Frete grátis|Chegará grátis/i.test(txt), nota: parseFloat((txt.match(/\b([1-5],\d)\b/) || [])[1]?.replace(',', '.')) || null };
-    }).filter(p => p.mlb && p.titulo && p.imagem && p.preco && !p.internacional); // 26/11: compra internacional do ML nunca (Bruno)
+    }).filter(p => p.mlb && p.url && p.titulo && p.imagem && p.preco && !p.internacional); // 26/11: compra internacional do ML nunca (Bruno)
   });
 }
 
