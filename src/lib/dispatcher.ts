@@ -355,12 +355,26 @@ async function sendTelegram(chatId: string, text: string, offer: Offer) {
   const [metodo, body] = foto && html.length <= 1024
     ? ["sendPhoto", { chat_id: chatId, photo: foto, caption: html, parse_mode: "HTML" }]
     : ["sendMessage", { chat_id: chatId, text: html, parse_mode: "HTML", link_preview_options: { is_disabled: false } }];
-  const res = await fetchTelegram(`https://api.telegram.org/bot${TG_TOKEN}/${metodo}`, {
+  const api = `https://api.telegram.org/bot${TG_TOKEN}/${metodo}`;
+  let res = await fetchTelegram(api, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  const j = await res.json().catch(() => null);
+  let j = await res.json().catch(() => null);
+  // 28/12: às vezes o Telegram não consegue baixar a foto da loja pelo endereço (recusa, nada saiu): mandamos o arquivo
+  if (!j?.ok && metodo === "sendPhoto" && foto && /failed to get HTTP URL content|wrong file identifier|wrong type of the web page content/i.test(j?.description ?? "")) {
+    const img = await fetch(foto, { headers: { "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(10000) });
+    if (img.ok && /^image\//.test(img.headers.get("content-type") ?? "")) {
+      const fd = new FormData();
+      fd.append("chat_id", chatId);
+      fd.append("caption", html);
+      fd.append("parse_mode", "HTML");
+      fd.append("photo", await img.blob(), "foto.jpg");
+      res = await fetchTelegram(api, { method: "POST", body: fd });
+      j = await res.json().catch(() => null);
+    }
+  }
   if (!j?.ok) throw new Error(`Telegram ${res.status}: ${j?.description ?? ""}`);
 }
 

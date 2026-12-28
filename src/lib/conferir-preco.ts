@@ -117,6 +117,17 @@ export function cupomDoAnuncioML(t: string): CupomAnuncio | null {
   return val && Number(val[2]) > 0 ? { texto: `${reais(Number(val[2]))} OFF`, incluso: false } : null;
 }
 
+/** Preço que a pessoa paga com o cupom da tela; null = sem cupom ou o preço mostrado já é o com cupom. */
+export function precoComCupomML(loja: number, c: CupomAnuncio | null): number | null {
+  if (!c || c.incluso) return null;
+  const pct = c.texto.match(/^(\d{1,2})% OFF$/);
+  if (pct) return loja * (1 - Number(pct[1]) / 100);
+  const v = brl(c.texto.match(/^R\$ ([\d.]+(?:,\d{1,2})?)/)?.[1] ?? "");
+  if (!v) return null;
+  const final = c.final ? v : loja - v;
+  return final > 0 ? final : null;
+}
+
 export async function lerML(url: string, titulo?: string | null): Promise<{ preco: number | null; cupom: CupomAnuncio | null }> {
   const r = await fetch(url.split("#")[0], { headers: UA, redirect: "follow", signal: AbortSignal.timeout(10000) });
   if (/account-verification|captcha|login/.test(r.url)) return { preco: null, cupom: null };
@@ -182,6 +193,7 @@ export async function conferirPrecoAntesDePostar(db: DB, o: OfertaPreco): Promis
   }
 
   let loja: number | null = null;
+  let comCupom: number | null = null; // só ML: preço da loja menos o cupom da tela
   try {
     if (plat === "magalu") {
       // 20/Nov: preço lido pelo Chrome do operador (extensão). Leitura com mais de 12h = pede de novo e só posta com
@@ -215,6 +227,7 @@ export async function conferirPrecoAntesDePostar(db: DB, o: OfertaPreco): Promis
       const u = urlProdutoML(o);
       const m = u ? await lerML(u, o.title) : { preco: null, cupom: null };
       loja = m.preco;
+      comCupom = loja != null ? precoComCupomML(loja, m.cupom) : null;
       // o cupom lido agora manda (o guardado pode ter acabado); cupom_lido_ml fica gravado como prova da leitura
       if (loja != null) {
         const { cupom_anuncio: _velho, ...resto } = (o.promo_meta ?? {}) as Record<string, unknown>;
@@ -243,7 +256,9 @@ export async function conferirPrecoAntesDePostar(db: DB, o: OfertaPreco): Promis
     if (Math.abs(loja - antes) < 0.01) {
       return { ok: true, loja, antes, mudou: false, motivo: "preço confere" };
     }
-    if (loja > antes * TETO_SUBIDA) {
+    // 28/12 (Huggies M 172, post R$ 113,57 x página R$ 151,42 com 25% OFF na tela): o canal anuncia o preço já com o
+    // cupom, então a comparação é com ele. O post sai com o preço da página e a legenda manda ativar o cupom.
+    if ((comCupom ?? loja) > antes * TETO_SUBIDA) {
       return { ok: false, loja, antes, motivo: `preço subiu na loja (post R$ ${antes} x loja R$ ${loja})` };
     }
   }
