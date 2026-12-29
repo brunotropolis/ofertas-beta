@@ -29,9 +29,10 @@ export interface OfertaPreco {
   discount_pct: number | null;
   ai_caption?: string | null;
   created_at?: string | null;
+  source?: string | null;
   source_ref?: string | null;
   coupon_code?: string | null;
-  promo_meta?: { cupom_anuncio?: string | null; aviso?: unknown; exclusiva?: unknown; montada?: unknown; cupom_valor?: unknown } | null;
+  promo_meta?: { cupom_anuncio?: string | null; cupom_tela?: string | null; leve?: { cheio: number } | null; aviso?: unknown; exclusiva?: unknown; montada?: unknown; cupom_valor?: unknown } | null;
 }
 
 export type ResultadoConferencia =
@@ -126,6 +127,20 @@ export function precoComCupomML(loja: number, c: CupomAnuncio | null): number | 
   if (!v) return null;
   const final = c.final ? v : loja - v;
   return final > 0 ? final : null;
+}
+
+/**
+ * 28/12: o preço do canal ("R$ 54,33 cada, adicione apenas 2, cupom de 25% OFF na tela") é verdadeiro com o cupom?
+ * Sim se a página mostra o cupom e a conta bate (3%), ou se o post do canal tem até 2h, diz qual é o cupom da tela e o
+ * preço não passa do desconto que ele dá. Fora disso vale o preço da página, como antes.
+ */
+export function precoLeveML(o: OfertaPreco, loja: number, comCupom: number | null): boolean {
+  const antes = o.price_current ?? 0;
+  if (o.coupon_code || !(antes > 0) || antes > loja * 0.98) return false;
+  if (comCupom != null && Math.abs(antes - comCupom) <= antes * 0.03) return true;
+  const pct = Number(String(o.promo_meta?.cupom_tela ?? "").match(/(\d{1,2})\s*%/)?.[1] ?? 0);
+  const fresco = o.source === "telegram" && Date.now() - Date.parse(o.created_at ?? "") < 2 * 3600_000;
+  return fresco && pct > 0 && antes >= loja * (1 - pct / 100) * 0.97;
 }
 
 export async function lerML(url: string, titulo?: string | null): Promise<{ preco: number | null; cupom: CupomAnuncio | null }> {
@@ -230,8 +245,8 @@ export async function conferirPrecoAntesDePostar(db: DB, o: OfertaPreco): Promis
       comCupom = loja != null ? precoComCupomML(loja, m.cupom) : null;
       // o cupom lido agora manda (o guardado pode ter acabado); cupom_lido_ml fica gravado como prova da leitura
       if (loja != null) {
-        const { cupom_anuncio: _velho, ...resto } = (o.promo_meta ?? {}) as Record<string, unknown>;
-        void _velho;
+        const { cupom_anuncio: _velho, leve: _leve, ...resto } = (o.promo_meta ?? {}) as Record<string, unknown>;
+        void _velho; void _leve;
         const lido = { ...resto, cupom_lido_ml: { cupom: m.cupom, em: new Date().toISOString() } };
         await db.from("offers").update({ promo_meta: lido }).eq("id", o.id);
         o.promo_meta = (m.cupom ? { ...lido, cupom_anuncio: m.cupom.texto, cupom_a_mais: !m.cupom.incluso, cupom_preco_final: !!m.cupom.final } : lido) as OfertaPreco["promo_meta"];
@@ -255,6 +270,10 @@ export async function conferirPrecoAntesDePostar(db: DB, o: OfertaPreco): Promis
     // preço idêntico (centavo a centavo) = confere; qualquer outra diferença vira o preço exato da loja
     if (Math.abs(loja - antes) < 0.01) {
       return { ok: true, loja, antes, mudou: false, motivo: "preço confere" };
+    }
+    if (plat === "ml" && precoLeveML(o, loja, comCupom)) {
+      o.promo_meta = { ...(o.promo_meta ?? {}), leve: { cheio: loja } };
+      return { ok: true, loja, antes, mudou: false, motivo: `preço com o cupom da tela (página R$ ${loja})` };
     }
     // 28/12 (Huggies M 172, post R$ 113,57 x página R$ 151,42 com 25% OFF na tela): o canal anuncia o preço já com o
     // cupom, então a comparação é com ele. O post sai com o preço da página e a legenda manda ativar o cupom.

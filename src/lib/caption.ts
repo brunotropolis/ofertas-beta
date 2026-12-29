@@ -28,6 +28,9 @@ export interface PromoMeta {
   confira_pagamento?: boolean;
   adicione_n?: number | null;
   adicione_max?: number | null; // "Adicione de 3 até 5 unidades"
+  adicione_so?: boolean; // "Adicione apenas 2 unidades" (28/12)
+  cupom_tela?: string | null; // ML: 'Selecione o cupom de "25% OFF em Kimberly" na tela do produto' (28/12)
+  leve?: { cheio: number } | null; // ML, posto na conferência: price_current já é o preço com o cupom da tela; cheio = o da página
   cupom_valor?: string | null; // "Destaque o cupom de R$ 3,30" (cupom de valor na página da Amazon)
   preco_cada?: boolean; // o post do canal diz "R$ X cada" (preço da condição, por unidade)
   montada?: { canal?: string; em?: string } | null;
@@ -136,6 +139,10 @@ function couponLine(offer: CaptionOffer): string | null {
   return `🏷️Utilize o cupom: ${codes.map((c) => `*${c}*`).join(" ou ")}`;
 }
 
+const linhaQuantidade = (p: PromoMeta): string | null =>
+  p.adicione_max && p.adicione_max > 1 ? `✔️Adicione de ${p.adicione_n} a ${p.adicione_max} unidades`
+    : p.adicione_n && p.adicione_n > 1 ? (p.adicione_so ? `✔️Adicione só ${p.adicione_n} unidades` : `✔️Adicione ${p.adicione_n} ou mais unidades`) : null;
+
 function instructionLines(offer: CaptionOffer): string[] {
   const p = offer.promo_meta || {};
   const out: string[] = [];
@@ -143,7 +150,8 @@ function instructionLines(offer: CaptionOffer): string[] {
   if (p.cupom_anuncio) out.push(`✔️Ative o cupom de ${p.cupom_anuncio.replace(/\s*com cupom/i, "")} no anúncio`);
   if (p.vendido_por) out.push(`✔️Selecione item vendido por ${p.vendido_por}.`);
   if (p.cupom_valor) out.push(`✔️Marque o cupom de ${p.cupom_valor} na página do produto`);
-  if (p.adicione_n && p.adicione_n > 1) out.push(p.adicione_max ? `✔️Adicione de ${p.adicione_n} a ${p.adicione_max} unidades` : `✔️Adicione ${p.adicione_n} ou mais unidades`);
+  const q = linhaQuantidade(p);
+  if (q) out.push(q);
   if (p.programe_poupe || p.confira_pagamento) out.push(`✔️Confira o desconto na tela de pagamento`);
   return out;
 }
@@ -373,10 +381,28 @@ export function buildMaternityCaption(offer: CaptionOffer, creative: string | nu
 
   if (lj === "ml") {
     const p: string[] = [];
-    if (a != null) p.push(`*Por R$ ${num2(a)}*`);
+    const pm = offer.promo_meta || {};
+    const qtd = linhaQuantidade(pm);
+    if (pm.leve && a != null) {
+      // 28/12 (Bruno: "manda ver"): preço levando a quantidade certa com o cupom da tela, com o passo a passo e o preço cheio
+      p.push(`*Por R$ ${num2(a)}${(pm.adicione_n ?? 1) > 1 ? " cada" : ""}*`);
+      const u = unitLine(offer);
+      if (u) p.push(u);
+      parts.push(p.join("\n"));
+      parts.push(`> R$ ${num2(pm.leve.cheio)} sem o cupom`);
+      const passos = qtd ? [qtd] : [];
+      passos.push(pm.cupom_tela ? `✔️Selecione o cupom de "${pm.cupom_tela}" na tela do produto ou no carrinho` : "✔️Ative o cupom no anúncio");
+      if (pm.vendido_por) passos.push(`✔️Selecione item vendido por ${pm.vendido_por}`);
+      parts.push(passos.join("\n"));
+      if (prazo) parts.push(prazo);
+      parts.push(`Link 🔗 ${link}`);
+      return semLinkDeCanal(parts.join("\n\n"));
+    }
+    if (a != null) p.push(`*Por R$ ${num2(a)}${cods.length && qtd && pm.preco_cada ? " cada" : ""}*`);
     if (cods.length) p.push(`🏷️ Utilize o cupom: ${cods.map((c) => `*${c}*`).join(" ou ")}`);
     else if (offer.promo_meta?.cupom_anuncio && offer.promo_meta.cupom_a_mais != null) p.push(offer.promo_meta.cupom_preco_final ? `🏷️ Ative o cupom no anúncio: sai por ${offer.promo_meta.cupom_anuncio}` : offer.promo_meta.cupom_a_mais ? `🏷️ Ative o cupom no anúncio: mais ${offer.promo_meta.cupom_anuncio}` : `🏷️ Preço já com o cupom de ${offer.promo_meta.cupom_anuncio}: ative no anúncio`);
     else if (offer.promo_meta?.cupom_anuncio) p.push(`🏷️ Ative o cupom de ${offer.promo_meta.cupom_anuncio.replace(/\s*com cupom/i, "")} no anúncio`);
+    if (cods.length && qtd) p.push(qtd);
     parts.push(p.join("\n"));
     const de = deConfiavel(offer);
     if (de) parts.push(`> Custa R$ ${num2(de)}`);

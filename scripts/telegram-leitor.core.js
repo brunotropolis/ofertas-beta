@@ -201,8 +201,12 @@ function promoFlags(t) {
   if (v && !/amazon|mercado livre|shopee/i.test(v[1])) f.vendido_por = v[1].trim();
   // 21/12 noite: o Promoçãozinha escreve "Adicione 4 ou mais", "Adicione 4 unidades", "Adicione de 3 até 5",
   // "Adicione 2, 4, 6..." (antes só o primeiro formato era lido)
-  const a = t.match(/adicione\s+(?:de\s+)?(\d+)(?:\s*(?:at[eé]|a)\s*(\d+))?/i);
-  if (a && +a[1] > 1) { f.adicione_n = +a[1]; if (a[2]) f.adicione_max = +a[2]; }
+  // 28/12: "Adicione apenas 2 unidades" / "apenas 2 ou 3 unidades" (o cupom tem limite, levar mais encarece)
+  const a = t.match(/adicione\s+(apenas\s+|s[oó]\s+)?(?:de\s+)?(\d+)(?:\s*(?:at[eé]|a|ou)\s*(\d+))?/i);
+  if (a && (+a[2] > 1 || +a[3] > 1)) { f.adicione_n = +a[2]; if (a[3]) f.adicione_max = +a[3]; else if (a[1]) f.adicione_so = true; }
+  // 28/12: cupom da tela do ML (Selecione o cupom de "25% OFF em Kimberly" na tela do produto ou no carrinho)
+  const ct = t.match(/(?:destaque|marque|ative|selecione)\s+o\s+cupom\s+de\s+["“”]([^"“”\n]{4,50})["“”]/i);
+  if (ct && /\d+\s*%/.test(ct[1])) f.cupom_tela = ct[1].trim();
   const cv = t.match(/(?:destaque|marque|ative|selecione)\s+o\s+cupom\s+de\s+(R\$\s*[\d.,]+|\d+\s*%)/i);
   if (cv) f.cupom_valor = cv[1].replace(/\s+/g, " ");
   // 26/12: "cada" só vale se for o preço do post. "Por R$ 32,48 (R$ 8,12 cada pacotinho)" saía como "R$ 32,48 cada"
@@ -745,4 +749,4 @@ function quebrarLista(text) {
 }
 function tituloCurto(t) { let s = String(t).split(/\s[|–]\s/)[0].trim(); if (s.length > 110) s = s.slice(0, 110).replace(/[\s,;:-]+\S*$/, "") + "…"; return s; }
 
-if (typeof module !== "undefined") module.exports = { runLeitor, runLeitorWhatsApp, processarPosts, parseChannel, classify, extractCodes, titleOf, pricesOf };
+if (typeof module !== "undefined") module.exports = { runLeitor, runLeitorWhatsApp, processarPosts, parseChannel, classify, extractCodes, titleOf, pricesOf, promoFlags };

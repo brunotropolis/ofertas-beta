@@ -82,6 +82,11 @@ function brtHour(): number {
 const META_FRALDA = 0.20;
 const TETO_FRALDA = 0.25;
 const FRALDA_BOA = /huggies|pampers/i;
+// 28/12 (Bruno: "manda ver"; era de 12/11: só Huggies/Pampers na geral): marca mais barata volta à geral das Maternas só
+// com preço que chama atenção, até R$ 1,00 a unidade, no máx. 2 por dia (1 até o meio-dia). De 22 a 28/12 a regra antiga barrou 12 dessas;
+// na equipe eram 39% dos posts de fralda. Teto baixo porque a comissão por unidade é cerca de metade da Huggies/Pampers.
+const FRALDA_BARATA = /m[oô]nica|pom ?pom|personal|babysec|mamy ?poko/i;
+const TETO_FRALDA_BARATA = 2, MAX_FRALDA_BARATA = 1;
 // 26/Nov (estudo produtos, Bruno: "pode aplicar as 5"): saúde era 10% (com Bepantol/assadura dentro) e os aparelhos
 // (termômetro, aspirador nasal, umidificador) chegaram a 5% dos posts contra ~1% da equipe. Meta 6% + teto de aparelho 3%.
 const META_SAUDE = 0.06;
@@ -169,6 +174,17 @@ export const fraldaCara = (o: { title?: string | null; price_current?: number | 
   const kit = +(t.match(/\bkit (?:com |c\/ ?)?(\d)\b/i)?.[1] ?? 1) || 1;
   return !!q && (o.price_current ?? 0) / (q * kit) > MAX_POR_FRALDA;
 };
+/** preço por fralda pela quantidade do título, ou pelo preço por unidade que a Amazon informa; null = não dá pra saber */
+export const precoPorFralda = (o: { title?: string | null; platform?: string | null; price_current?: number | null; promo_meta?: unknown }): number | null => {
+  const t = o.title || "", p = o.price_current ?? 0;
+  if (!p || /\s\+\s/.test(t)) return null;
+  const q = qtyFromTitle(t);
+  if (q) return p / q; // kit: divide só por 1 pacote, então nunca parece mais barata do que é
+  const pm = (o.promo_meta ?? {}) as { unit_price?: number | null; montada?: unknown };
+  const u = o.platform === "amazon" && !pm.montada ? pm.unit_price ?? 0 : 0;
+  return u > 0 && u < p / 5 ? u : null;
+};
+const ehFraldaBarata = (t: string | null | undefined) => isFralda(t ?? null) && !FRALDA_BOA.test(t || "") && FRALDA_BARATA.test(t || "");
 /** código do produto na loja (ASIN / item Shopee / MLB) — o mesmo produto vem com nome diferente do Telegram e do coletor */
 const idProduto = (url: string | null | undefined): string | null => {
   const u = url || "";
@@ -322,6 +338,7 @@ export async function escolherOfertas(db: DB, c: AutoCampaign, n: number, daySta
   const nVolta = new Map(ML_VOLTA.map((v) => [v.nome, feitos.filter((o) => soMlProduto(o) && v.serve(o as Cand)).length]));
   let nMlBasico = feitos.filter((o) => ehMlBasico(o as Cand)).length;
   let fraldas = feitos.filter((o) => isFralda(o.title)).length;
+  let nFraldaBarata = feitos.filter((o) => ehFraldaBarata(o.title)).length;
   let amazons = feitos.filter((o) => o.platform === "amazon").length;
   let mls = feitos.filter((o) => o.platform === "ml").length;
   let shopees = feitos.filter((o) => o.platform === "shopee").length;
@@ -487,7 +504,9 @@ export async function escolherOfertas(db: DB, c: AutoCampaign, n: number, daySta
     // 21/12 rotina: o teto de fralda conta sobre o dia planejado (a equipe concentrava fralda às 8h: 69% dos posts da hora,
     // 22% do dia); contado sobre o que já saiu, travava na 2ª fralda da manhã
     if (maternas && (c.categoria ?? "geral") === "geral" && o.kind !== "cupom" && fraldaCara(o)) return false;
-    if (isFralda(tt) && (!FRALDA_BOA.test(tt) || fraldas / (rotina ? Math.max(t, totalDoDia()) : t) >= TETO_FRALDA)) return false;
+    const barataOk = maternas && (c.categoria ?? "geral") === "geral" && ehFraldaBarata(tt)
+      && nFraldaBarata < (horaBrt() < 12 ? 1 : TETO_FRALDA_BARATA) && (precoPorFralda(o) ?? 99) <= MAX_FRALDA_BARATA;
+    if (isFralda(tt) && ((!FRALDA_BOA.test(tt) && !barataOk) || fraldas / (rotina ? Math.max(t, totalDoDia()) : t) >= TETO_FRALDA)) return false;
     const noDia = rotina ? Math.max(t, totalDoDia()) : t;
     if (ehAmamenta(tt) && !ehGadget(tt) && nAmamenta / noDia >= (rotina ? TETO_AMAMENTA_ROTINA : TETO_AMAMENTA)) return false;
     if (BRINQUEDO.test(tt) && nBrinq / noDia >= (rotina ? TETO_BRINQUEDO_ROTINA : TETO_BRINQUEDO)) return false;
@@ -644,7 +663,7 @@ export async function escolherOfertas(db: DB, c: AutoCampaign, n: number, daySta
     { const tt = o.title || ""; if (SAUDE.test(tt)) nSaude++; if (LENCO.test(tt)) nLenco++; if (ehAmamenta(tt)) nAmamenta++; if (BRINQUEDO.test(tt)) nBrinq++; if (ehGadget(tt)) nGadget++; contaCat(o); if (ehEquip(o)) { nEquip++; const k = tipoEquip(o.title); tiposEquip.set(k, (tiposEquip.get(k) ?? 0) + 1); } if (ehNatura(o)) nNatura++; if (ALIMENTA.test(tt)) nAlimenta++; if (SAUDE_APAR.test(tt)) nSaudeApar++; }
     { const g = grupoLoja(o); nLoja.set(g, (nLoja.get(g) ?? 0) + 1); }
     if (rotina) { const l = lojaRotina(o); naHora.set(l, (naHora.get(l) ?? 0) + 1); naFila.set(l, (naFila.get(l) ?? 0) + 1); }
-    total++; if (isFralda(o.title)) fraldas++; if (o.platform === "amazon") amazons++; if (o.platform === "ml") mls++; if (o.platform === "shopee") shopees++; if (o.platform === "magalu") magalus++;
+    total++; if (isFralda(o.title)) fraldas++; if (ehFraldaBarata(o.title)) nFraldaBarata++; if (o.platform === "amazon") amazons++; if (o.platform === "ml") mls++; if (o.platform === "shopee") shopees++; if (o.platform === "magalu") magalus++;
     if (precoMl(o) > 200) { mlAcima200++; mlCaroHora++; if (precoMl(o) > 500) mlAcima500++; }
     if (ehMlCaro(o)) { nMlCaro++; const k = tipoCaro(o.title); tiposCaro.set(k, (tiposCaro.get(k) ?? 0) + 1); }
     if (ehMlBasico(o)) nMlBasico++;

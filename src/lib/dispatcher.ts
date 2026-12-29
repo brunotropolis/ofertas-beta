@@ -699,7 +699,7 @@ export async function publishQueueItemForCampaign(
     }
   }
   // 24/12: anúncio do ML com cupom próprio (lido agora na página) leva esse, e não um código geral que ninguém testou
-  if (!aviso && viaWaha && o.kind !== "cupom" && !o.promo_meta?.cupom_anuncio && !o.coupon_code && !o.coupon_meta?.codes?.length) {
+  if (!aviso && viaWaha && o.kind !== "cupom" && !o.promo_meta?.cupom_anuncio && !o.promo_meta?.leve && !o.coupon_code && !o.coupon_meta?.codes?.length) {
     const c = melhorCupom(await loadCuponsDoDia(db), o.platform, o.price_current, o.promo_meta);
     if (c) o.cupom_dia = { code: c.code, regra: c.regra };
   }
