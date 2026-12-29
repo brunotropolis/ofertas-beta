@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-type Src = "shopee" | "ml" | "amazon";
+type Src = "shopee" | "ml" | "amazon" | "magalu" | "natura";
 
 interface VarItem { product: string; atual: number; anterior: number; delta: number }
 interface Variacao { basis: string; subiram: VarItem[]; cairam: VarItem[] }
@@ -83,7 +83,7 @@ function diffUnits(cur: Map<string, number>, prev: Map<string, number>, basis: s
 }
 
 // GET /api/vendas?days=30 (ou ?from=YYYY-MM-DD&to=YYYY-MM-DD, dias BRT inclusivos) →
-//   resultados de afiliado das 3 fontes + variação + anúncios×produto + produtos/oportunidades.
+//   resultados de afiliado das 5 lojas + variação + anúncios×produto + produtos/oportunidades.
 //   Shopee: ao vivo (API oficial). ML/Amazon: lidos da tabela affiliate_sales (via coletor /vendas-sync).
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 // cache de 10 min (Shopee ao vivo + soma de vendas — não muda a cada segundo); ?fresh=1 força
@@ -125,6 +125,8 @@ async function gerar(request: Request) {
     shopee: { ok: false, live: true },
     ml: { ok: false },
     amazon: { ok: false },
+    magalu: { ok: false },
+    natura: { ok: false },
   };
 
   // normaliza um nome cru → { produto, categoria } (mesma taxonomia da aba Análise)
@@ -152,7 +154,7 @@ async function gerar(request: Request) {
 
   // ── anúncios da janela (todos os grupos) → por plataforma, dedup link+dia ──
   const adsNorm: Record<Src, Map<string, { ads: number; exampleUrl: string | null }>> = {
-    shopee: new Map(), ml: new Map(), amazon: new Map(),
+    shopee: new Map(), ml: new Map(), amazon: new Map(), magalu: new Map(), natura: new Map(),
   };
   try {
     const data = await fetchPaged<{ platform: string; product_raw: string; url: string; posted_at: string; group_name: string }>(() =>
@@ -352,7 +354,49 @@ async function gerar(request: Request) {
     etiquetasMl = [...m.values()];
   })().catch(() => {});
 
-  await Promise.all([shopeeJob, mlJob, amazonJob, etiquetasJob]);
+  // ── Magalu e Natura (29/12, Bruno: "atualiza tudo"): 1 linha por venda, lidas todo dia pelo Chrome do Manual ──
+  // O sync vem da loja inteira, não da janela: período sem venda ainda mostra quando foi a última leitura.
+  // Natura não abre a venda por produto nem por loja: só total e dia.
+  const lojaJob = async (src: "magalu" | "natura") => {
+    try {
+      const [rows, prevRows, ult] = await Promise.all([
+        fetchPaged<AffiliateSaleRow>(() => supabase.from("affiliate_sales").select("*").eq("source", src)
+          .gte("sold_at", startIso).lte("sold_at", endIso).order("sold_at", { ascending: false }).order("external_id")),
+        fetchPaged<AffiliateSaleRow>(() => supabase.from("affiliate_sales").select("product_name,category,units,status").eq("source", src)
+          .gte("sold_at", prevStartIso).lt("sold_at", startIso).order("external_id")),
+        supabase.from("affiliate_sales").select("synced_at").eq("source", src).order("synced_at", { ascending: false, nullsFirst: false }).limit(1),
+      ]);
+      const soTotal = src === "natura";
+      const salesNorm = new Map<string, NormEntry>();
+      const curUnits = new Map<string, number>(), prevUnits = new Map<string, number>();
+      if (!soTotal) {
+        for (const r of rows) {
+          if (isCancelada(r.status)) continue;
+          const u = Number(r.units) || 0;
+          addNorm(salesNorm, r.product_name, r.category, u, Number(r.commission) || 0, Number(r.gross_value) || 0, 0);
+          const p = norm(r.product_name, r.category).product;
+          curUnits.set(p, (curUnits.get(p) ?? 0) + u);
+        }
+        for (const r of prevRows) {
+          if (isCancelada(r.status)) continue;
+          const p = norm(r.product_name, r.category).product;
+          prevUnits.set(p, (prevUnits.get(p) ?? 0) + (Number(r.units) || 0));
+        }
+      }
+      const agg = aggregateRows(rows, "sale");
+      agg.byStore = [];
+      if (soTotal) { agg.byProduct = []; agg.byCategory = []; }
+      sources[src] = {
+        ok: true, lastSync: (ult.data?.[0] as { synced_at: string | null } | undefined)?.synced_at ?? null, agg,
+        variacao: soTotal ? null : diffUnits(curUnits, prevUnits, "vs período anterior de mesmo tamanho"),
+        ...(soTotal ? {} : buildOutputs(src, salesNorm)),
+      };
+    } catch (err) {
+      sources[src] = { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  };
+
+  await Promise.all([shopeeJob, mlJob, amazonJob, etiquetasJob, lojaJob("magalu"), lojaJob("natura")]);
 
   // ── Combinado (soma o que deu certo) ──────────────────────────────────────
   const combined = { commission: 0, commissionConfirmed: 0, conversions: 0, items: 0, gmv: 0 };

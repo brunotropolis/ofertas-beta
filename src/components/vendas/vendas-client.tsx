@@ -33,9 +33,12 @@ interface SourceResult {
   period?: { start: string | null; end: string | null };
   agg?: Agg; variacao?: Variacao | null; adsByProduct?: AdProduto[]; produtos?: Produto[]; oportunidades?: Produto[]; funnel?: Funnel | null;
 }
+// 29/12: Magalu e Natura entraram na tela (antes só no banco, e o total saía menor)
+const LOJAS = ["shopee", "ml", "amazon", "magalu", "natura"] as const;
+type Loja = (typeof LOJAS)[number];
 interface VendasResp {
   period: { days: number };
-  sources: { shopee: SourceResult; ml: SourceResult; amazon: SourceResult };
+  sources: Record<Loja, SourceResult>;
   combined: { commission: number; commissionConfirmed?: number; conversions: number; items: number; gmv: number };
   etiquetasMl?: { tag: string; cliques: number; vendas: number; comissao: number }[];
 }
@@ -57,7 +60,7 @@ function lerUtm(utm: string): { grupo: string; camp: string } | null {
   return { grupo: m[1].startsWith("x") ? "outro grupo" : `Grupo #${m[1]}`, camp: c?.nome ?? m[2] };
 }
 
-type SourceKey = "todas" | "shopee" | "ml" | "amazon";
+type SourceKey = "todas" | Loja;
 
 const PERIODS = [
   { days: 7, label: "7 dias" },
@@ -69,6 +72,8 @@ const SOURCE_META: Record<Exclude<SourceKey, "todas">, { label: string; dot: str
   shopee: { label: "Shopee", dot: "bg-orange-400" },
   ml: { label: "Mercado Livre", dot: "bg-yellow-400" },
   amazon: { label: "Amazon", dot: "bg-sky-400" },
+  magalu: { label: "Magalu", dot: "bg-blue-500" },
+  natura: { label: "Natura", dot: "bg-emerald-400" },
 };
 
 const STATUS_META: Record<string, { label: string; cls: string }> = {
@@ -195,9 +200,9 @@ export default function VendasClient() {
 
   const okAggs = useMemo(() => {
     if (!data) return [] as Agg[];
-    return (["shopee", "ml", "amazon"] as const)
+    return LOJAS
       .map((k) => data.sources[k])
-      .filter((s) => s.ok && s.agg)
+      .filter((s) => s?.ok && s.agg)
       .map((s) => s.agg!);
   }, [data]);
 
@@ -208,6 +213,7 @@ export default function VendasClient() {
     return s.ok && s.agg ? s.agg : (s.ok ? emptyAgg() : null);
   }, [data, source, okAggs]);
 
+  const atrasadas = data ? LOJAS.filter((k) => { const s = data.sources[k]; return s?.ok && !s.live && (!s.lastSync || Date.now() - Date.parse(s.lastSync) > 36 * 3600_000); }) : [];
   const srcErr = source !== "todas" && data && !data.sources[source].ok ? data.sources[source].error : null;
   const maxDay = agg ? Math.max(1, ...agg.byDay.map((d) => d.commission)) : 1;
   const srcExtra = source !== "todas" && data && data.sources[source].ok ? data.sources[source] : null;
@@ -358,8 +364,8 @@ export default function VendasClient() {
               <p className="text-[11px] text-zinc-500 mt-1">confirmada {brl(data.combined.commissionConfirmed ?? 0)} · a confirmar {brl(data.combined.commission - (data.combined.commissionConfirmed ?? 0))}</p>
               <p className="text-[11px] text-zinc-500">{num(data.combined.conversions)} conversões · vendido {brl(data.combined.gmv)} (sem canceladas)</p>
             </div>
-            <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {(["shopee", "ml", "amazon"] as const).map((k) => {
+            <div className="lg:col-span-2 grid grid-cols-2 sm:grid-cols-3 gap-3">
+              {LOJAS.map((k) => {
                 const s = data.sources[k]; const meta = SOURCE_META[k];
                 const sync = fmtSync(s.lastSync);
                 const active = source === k;
@@ -380,6 +386,7 @@ export default function VendasClient() {
                               ? <><Clock className="w-2.5 h-2.5" /> {s.period?.start && s.period?.end ? `${fmtDay(s.period.start)}–${fmtDay(s.period.end)}` : "snapshot"}{sync ? ` · ${sync}` : ""}</>
                               : <><Clock className="w-2.5 h-2.5" /> {sync ? `sync ${sync}` : "sem sync ainda"}</>}
                         </p>
+                        {atrasadas.includes(k) && <p className="text-[10px] text-amber-400 mt-0.5">leitura atrasada, pode faltar venda</p>}
                       </>
                     ) : (
                       <p className="text-[11px] text-red-400/90 leading-tight mt-1">{s.error || "erro"}</p>
@@ -391,8 +398,8 @@ export default function VendasClient() {
           </div>
 
           {/* Seletor de fonte */}
-          <div className="flex gap-1 bg-zinc-900/50 border border-zinc-800/70 rounded-full p-1 w-fit">
-            {([["todas", "Todas"], ["shopee", "Shopee"], ["ml", "Mercado Livre"], ["amazon", "Amazon"]] as [SourceKey, string][]).map(([k, label]) => (
+          <div className="flex gap-1 bg-zinc-900/50 border border-zinc-800/70 rounded-2xl sm:rounded-full p-1 w-fit flex-wrap">
+            {([["todas", "Todas"], ["shopee", "Shopee"], ["ml", "Mercado Livre"], ["amazon", "Amazon"], ["magalu", "Magalu"], ["natura", "Natura"]] as [SourceKey, string][]).map(([k, label]) => (
               <button key={k} onClick={() => setSource(k)}
                 className={cn("px-3.5 py-1.5 text-xs font-medium rounded-full transition-all",
                   source === k ? "bg-zinc-100 text-zinc-900" : "text-zinc-400 hover:text-white")}>
