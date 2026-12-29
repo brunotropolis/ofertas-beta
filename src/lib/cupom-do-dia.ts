@@ -18,6 +18,12 @@ export interface CupomDia {
 }
 
 const CATEGORIA = /selecionad|itens|categoria|produtos? |moda|beleza|casa|decor|brinq|crian|eletr|celular|pet|mercado\b|supermercado|livro|games?|esporte|ferrament|autom|bebidas?|jogos|ver[aã]o|primeira compra|novos? usu[aá]rios?|app\b/i;
+/**
+ * 29/12: MELIGARNIER (aviso "para Beleza", o título se perdeu no leitor) colou num kit de maquiagem infantil, num pote de
+ * leite e num bebê conforto. Código que leva nome de marca ou de departamento não vale pra loja inteira.
+ */
+const CODIGO_RESTRITO = /GARNIER|LOREAL|MAYBELLINE|ELSEVE|KERASTASE|REDKEN|NIVEA|CETAPHIL|ISDIN|LAROCHE|AVENE|DARROW|MANTECORP|SECULUS|LOGITECH|SKINCARE|TECH|CONSTRU|FERRAMENTA|VEIC|AUTOMELI|OFFAUTO|AUTOEMOTO|MUNDOAUTO|GARAGEM|CAPACETE|MODA|FASHION|GAMER|PANETTONE/;
+export const codigoRestrito = (code: string) => CODIGO_RESTRITO.test(code.toUpperCase());
 const money = (s: string) => parseFloat(s.replace(/\./g, "").replace(",", "."));
 
 const brl = (n: number) => "R$" + (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ","));
@@ -99,7 +105,7 @@ export async function loadCuponsDoDia(db: SupabaseClient): Promise<CupomDia[]> {
     const codes: string[] = o.coupon_meta?.codes?.length ? o.coupon_meta.codes : o.coupon_code ? [o.coupon_code] : [];
     const lines: string[] = String(o.coupon_meta?.regra || o.extra_text || "").split("\n").map((l: string) => l.trim()).filter(Boolean);
     codes.forEach((code, i) => {
-      if (out.has(`${o.platform}:${code}`) || soCategoria.has(`${o.platform}:${String(code).toUpperCase()}`)) return;
+      if (out.has(`${o.platform}:${code}`) || codigoRestrito(String(code)) || soCategoria.has(`${o.platform}:${String(code).toUpperCase()}`)) return;
       // regra do código: mesma posição quando bate 1:1; senão a linha que cita o código; senão (1 código) a 1ª regra válida
       // 27/12: post com vários descontos e 1 código só (os outros se perderam) não diz qual desconto é o dele: não adivinha
       const varios = new Set(lines.map((l) => l.match(/(?:R\$\s*[\d.]+|\d{1,2}\s*%)\s*(?:de\s*)?OFF/i)?.[0].replace(/\s/g, "").toUpperCase()).filter(Boolean)).size > 1;
