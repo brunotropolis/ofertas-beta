@@ -114,6 +114,9 @@ export function foraDoPerfil(perfilId: string | null | undefined, titulo: string
       if (/crioterapia|banheira.{0,25}\bgelo\b|antiparasit|antipulgas|\bcoleira\b|banheira.{0,25}(p[aá]ssaro|\baves?\b|\bpets?\b|cachorro|\bc[aã]es\b|\bgatos?\b)/i.test(t)) return "fora do tema (atleta ou bicho)";
       // 26/12: "Kit 20 Talheres Retrô Royal" (adulto) saiu 18h05 no canal porque "talher" sozinho conta como sinal de bebê
       if (/talher/i.test(t) && !SINAL_BEBE.test(t.replace(/talher(es)?/gi, "")) && !/buba|refei[cç]|introdu[cç][aã]o alimentar|aprendizagem|treinamento|silicone|beb[eê]/i.test(t)) return "talher de adulto";
+      // 29/12: "Grade de Cama Dobrável ... para Adultos, Idosos e Colchão Box" saiu 16h20 porque "grade de cama" sozinha
+      // conta como sinal de bebê; fralda geriátrica passava pelo mesmo motivo ("fralda")
+      if (/\badultos?\b|\bidos[ao]s?\b|geri[aá]tric/i.test(t) && !/beb[eê]|\bbaby\b|infantil|crian[cç]a|\bkids?\b|ber[cç]o|rec[eé]m[- ]?nascid|maternidade|gestante|gr[aá]vid|amamenta/i.test(t)) return "produto de adulto ou idoso";
       if (/retrovisor/i.test(t) && /enfeite|pingente|pendur|ornamento|amuleto|decora[cç]/i.test(t) && !/beb[eê]|\bbaby\b/i.test(t)) return "enfeite de carro";
       if (SINAL_BEBE.test(t)) return null;
       if (GADGET_MAE.test(t)) return null;
