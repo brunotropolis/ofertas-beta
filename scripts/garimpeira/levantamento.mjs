@@ -7,6 +7,10 @@
 //     Black e o 12.12 dentro) e SEMANA ANTERIOR = 15 a 21/12, sem 16/12 (base principal). Também contra o mesmo dia de 2025 e a média da equipe.
 //     Dia "aberto" = ontem ou hoje (a venda ainda entra): aparece, mas fica fora da média. Cada rodada guarda a foto do
 //     dia em .saida/valores-dia.json, pra comparar dias com a mesma idade de leitura.
+//   --semana [--corte domingo]: relatório de segunda. Semana = 7 dias até o corte (segunda a domingo), conta inteira, por loja.
+//     Bases por semana: 8 SEMANAS anteriores (Natura só desde 23/11, primeira semana inteira de leitura), MESMAS DATAS de 2025,
+//     EQUIPE = jan a set/2026 (média por dia x 7). R$ por post = comissão da conta inteira / posts no grupo #1 (tabela anuncios;
+//     rodar sync_anuncios.mjs 14 antes). Por post: 6 semanas anteriores (antes de 09/11 o link curto esconde a loja) e equipe em ago e set.
 //   grava scripts/garimpeira/.saida/levantamento.json e imprime as tabelas.
 //
 // DEFINIÇÕES (não mudar sem registrar no 🧭 do diário):
@@ -134,6 +138,48 @@ if (process.argv.includes("--dias")) {
   fs.writeFileSync(arq, JSON.stringify(fotos, null, 1));
   const idade1 = Object.entries(fotos).map(([h, ls]) => { const o = anteontemMais1(h), x = ls.find((y) => y.dia === o); return x ? `${o.slice(8)}/12: ${Math.round(x.total)}` : null; }).filter(Boolean);
   console.log("Foto do dia seguinte (todos com 1 dia de leitura, dá pra comparar entre si): " + idade1.join(" · "));
+  process.exit(0);
+}
+
+// ── semana fechada (--semana) ──
+if (process.argv.includes("--semana")) {
+  const mais = (d, n) => new Date(new Date(d + "T12:00:00Z").getTime() + n * 864e5).toISOString().slice(0, 10);
+  const G1 = "120363345689119695@g.us";
+  const lojaUrl = (u = "") => /amzn|amazon/.test(u) ? "amazon" : /meli\.la|mercadoli|melii\./.test(u) ? "ml" : /shopee|shope\./.test(u) ? "shopee" : /natura|natur\./.test(u) ? "natura" : /magazine|magalu|onelink|magal\./.test(u) ? "magalu" : "outro";
+  const posts = (await todos(`anuncios?select=posted_at,url&group_id=eq.${G1}&order=posted_at,url`)).map((x) => ({ d: brt(x.posted_at), l: lojaUrl(x.url || "") }));
+  const com = (l, i, f) => l === "amazon" ? Object.values(amzDia).filter((r) => r.dia >= i && r.dia <= f).reduce((a, r) => a + (+r.comissao || 0), 0)
+    : sales.filter((r) => r.source === l && brt(r.sold_at) >= i && brt(r.sold_at) <= f).reduce((a, r) => a + (+r.commission || 0), 0);
+  const itens = (l, i, f) => l === "amazon" ? Object.values(amzDia).filter((r) => r.dia >= i && r.dia <= f).reduce((a, r) => a + (+r.vendas || 0), 0)
+    : sales.filter((r) => r.source === l && brt(r.sold_at) >= i && brt(r.sold_at) <= f).reduce((a, r) => a + (+r.units || 1), 0);
+  const cliq = (l, i, f) => l === "amazon" ? Object.values(amzDia).filter((r) => r.dia >= i && r.dia <= f).reduce((a, r) => a + (+r.cliques || 0), 0)
+    : l === "ml" ? etq.filter((r) => r.fonte === "ml" && r.dia >= i && r.dia <= f).reduce((a, r) => a + (+r.cliques || 0), 0) : null;
+  const np = (l, i, f) => posts.filter((p) => p.l === l && p.d >= i && p.d <= f).length;
+  const grupo = (l, i, f) => etq.filter((r) => r.fonte === l && r.dia >= i && r.dia <= f && ehGrupo(r)).reduce((a, r) => a + (+r.comissao || 0), 0);
+  const ini = mais(CORTE, -6), sems = Array.from({ length: 8 }, (_, k) => [mais(ini, -7 * (k + 1)), mais(ini, -7 * k - 1)]);
+  const md = (v) => v.length ? v.reduce((a, x) => a + x, 0) / v.length : null, n0 = (v) => v == null ? "-" : v.toFixed(0), n2 = (v) => v == null || !isFinite(v) ? "-" : v.toFixed(2);
+  const JS = ["01", "02", "03", "04", "05", "06", "07", "08", "09"].map((m) => "2026-" + m);
+  console.log(`SEMANA ${ini} a ${CORTE} · conta inteira · grupo #1: ${posts.filter((p) => p.d >= ini && p.d <= CORTE).length} posts`);
+  console.log("loja    posts cliques itens comissao | 8sem  %  | 2025  % | equipe % || R$/post | 6sem | equipe ago-set");
+  const T = { c: 0, b: 0, a: 0, e: 0 }; const pc = (x, y) => y ? Math.round(100 * x / y) + "%" : "-";
+  for (const l of LOJAS) {
+    const c = com(l, ini, CORTE), b8 = md(sems.filter(([i]) => l !== "natura" || i >= "2026-11-23").map(([i, f]) => com(l, i, f)));
+    const a = plan.filter((r) => r.loja === l && r.dia >= "2025" + ini.slice(4) && r.dia <= "2025" + CORTE.slice(4)).reduce((x, r) => x + (+r.comissao || 0), 0);
+    const e = media(l, JS) * 7, p = np(l, ini, CORTE), s6 = sems.filter(([i]) => i >= "2026-11-09" && (l !== "natura" || i >= "2026-11-23"));
+    const pp = s6.reduce((x, [i, f]) => x + com(l, i, f), 0) / s6.reduce((x, [i, f]) => x + np(l, i, f), 0);
+    const dAS = posts.filter((x) => x.l === l && x.d >= "2026-08-01" && x.d <= "2026-09-30").length, cAS = (linha(l, "2026-08").com || 0) * 28 / 31 + (linha(l, "2026-09").com || 0); // anuncios começa em 04/08
+    T.c += c; T.b += b8; T.a += a; T.e += e;
+    console.log(l.padEnd(8), p, cliq(l, ini, CORTE) ?? "-", itens(l, ini, CORTE), n2(c), "|", n0(b8), pc(c, b8), "|", n0(a), pc(c, a), "|", n0(e), pc(c, e), "||", n2(c / p), "|", n2(pp), "|", n2(cAS / dAS));
+  }
+  console.log("TOTAL", n2(T.c), "|", n0(T.b), pc(T.c, T.b), "|", n0(T.a), pc(T.c, T.a), "|", n0(T.e), pc(T.c, T.e));
+  console.log("primeiro post guardado em anuncios:", posts[0]?.d);
+  console.log("\nSEMANA A SEMANA (comissão ML/Amazon/Shopee/Natura/Magalu · posts · cliques ML/Amazon · só grupos ML+Amazon)");
+  for (const [i, f] of [[ini, CORTE], ...sems]) console.log(i, LOJAS.map((l) => n0(com(l, i, f))).join("/"), "=", n0(LOJAS.reduce((x, l) => x + com(l, i, f), 0)), "·", LOJAS.map((l) => np(l, i, f)).join("/"), "outro", np("outro", i, f), "·", cliq("ml", i, f) + "/" + cliq("amazon", i, f), "· grupos", n0(grupo("ml", i, f)) + "+" + n0(grupo("amazon", i, f)));
+  const conv = (i, f) => { const r = etq.filter((x) => x.fonte === "amazon" && x.tag === "mrnofmaternas-20" && x.dia >= i && x.dia <= f); const c = r.reduce((a, x) => a + (+x.cliques || 0), 0), v = r.reduce((a, x) => a + (+x.vendas || 0), 0); return `${v}/${c} = ${(100 * v / c).toFixed(1)}%`; };
+  console.log("conversão Amazon grupos: semana", conv(ini, CORTE), "· 01 a 15/12", conv("2026-12-01", "2026-12-15"));
+  for (const [n, i, f] of [["01 a 15/12", "2026-12-01", "2026-12-15"], ["17 a 21/12", "2026-12-17", "2026-12-21"], ["22/12 ao corte", "2026-12-22", CORTE], ["17/12 ao corte", "2026-12-17", CORTE]]) {
+    const nd = Math.round((new Date(f) - new Date(i)) / 864e5) + 1, a25 = plan.filter((r) => LOJAS.includes(r.loja) && r.dia >= "2025" + i.slice(4) && r.dia <= "2025" + f.slice(4)).reduce((x, r) => x + (+r.comissao || 0), 0), c = LOJAS.reduce((x, l) => x + com(l, i, f), 0);
+    console.log(`mudança 16/12 · ${n}: grupos ML ${n0(grupo("ml", i, f) / nd)} + Amazon ${n0(grupo("amazon", i, f) / nd)} por dia · conta ${n0(c / nd)}/dia · 2025 ${n0(a25 / nd)}/dia · ${pc(c, a25)}`);
+  }
   process.exit(0);
 }
 
