@@ -85,6 +85,10 @@ export async function loadCuponsDoDia(db: SupabaseClient): Promise<CupomDia[]> {
     if (b) deCategoria.add(`${o.platform}:${b}`);
   }
   const soCategoria = await codigosDeCategoria(db);
+  // 29/12 (PRECOESPECIAL30 colado numa cadeira de R$ 403): um canal disse "produtos selecionados" e outro repetiu o código
+  // sem dizer. Código que algum canal marcou assim não vale como cupom de loja inteira.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  for (const o of (data ?? []) as any[]) if (o.coupon_meta?.selecionados) for (const k of o.coupon_meta.codes ?? []) soCategoria.add(`${o.platform}:${String(k).toUpperCase()}`);
   const out = new Map<string, CupomDia>();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   for (const o of (data ?? []) as any[]) {

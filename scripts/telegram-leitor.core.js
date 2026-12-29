@@ -215,6 +215,38 @@ function promoFlags(t) {
   return f;
 }
 
+// 29/12 (aviso das 9h19: 6 códigos em cima e 4 regras soltas embaixo): cada código fica com a regra dele, na mesma linha
+// ("22% OFF, limite de R$500: PRECINHO22"). O canal escreve regra > código ou código > regra; se o post não segue uma das
+// duas ordens do começo ao fim, null (não adivinha). "Produtos selecionados" vai junto, pra não valer como cupom geral.
+const SELECIONADOS = /(?:produtos|itens)\s+selecionad/i;
+function regrasPorCodigo(t, codes) {
+  if (!codes.length) return null;
+  const limpa = (l) => l.replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{FE0F}▪*]/gu, "").replace(/\s+/g, " ").trim();
+  const ev = [];
+  for (const l0 of t.split("\n")) {
+    const l = limpa(l0);
+    if (!l || /https?:/.test(l)) continue;
+    const cs = codes.filter((c) => new RegExp(`(?:^|[^A-Z0-9])${c}(?:$|[^A-Z0-9])`).test(l));
+    if (cs.length > 1) return null;
+    const semCod = cs.length ? limpa(l.replace(cs[0], "")).replace(/^(?:usem?\s+o\s+)?cupo[mn]:?\s*$/i, "").replace(/[\s:–-]+$/, "") : l;
+    const regra = /\d+\s*%|R\$\s*\d/.test(semCod) && /off|desconto|acima|limit|m[aá]x|m[ií]nimo/i.test(semCod) ? semCod : null;
+    if (cs.length && regra) ev.push({ c: cs[0], r: regra }); else if (cs.length) ev.push({ c: cs[0] }); else if (regra) ev.push({ r: regra });
+  }
+  const m = new Map();
+  if (ev.every((e) => e.c && e.r)) ev.forEach((e) => m.set(e.c, e.r));
+  else {
+    if (ev.length !== codes.length * 2 || ev.some((e) => e.c && e.r)) return null;
+    for (let i = 0; i < ev.length; i += 2) {
+      const [a, b] = [ev[i], ev[i + 1]];
+      if (!!a.c === !!b.c || !!a.c !== !!ev[0].c) return null;
+      m.set(a.c || b.c, a.r || b.r);
+    }
+  }
+  if (codes.some((c) => !m.has(c))) return null;
+  const sel = SELECIONADOS.test(t);
+  return codes.map((c) => `${m.get(c).replace(/[\s.:]+$/, "")}${sel && !SELECIONADOS.test(m.get(c)) ? " (produtos selecionados)" : ""}: ${c}`);
+}
+
 // ── 3. Resolver encurtador → URL final ────────────────────────────────────
 async function resolve(ctx, url) {
   let u = url;
@@ -541,7 +573,8 @@ async function processarPosts(ctx, res, fresh, origem) {
         const { loja, affiliate_url } = await couponLink(ctx, p);
         if (!loja || !affiliate_url) { res.sem_link++; continue; }
         if (loja === "magalu" && perfisCupom[0] === "ofertas-maternas" && !BABY.test(p.text)) perfisCupom = ["ofertas-maternas", "ofertas-lar", "ofertas-mae"];
-        const regra = p.text.split("\n").map((l) => l.trim()).filter((l) => /off|desconto|acima|limite|m[ií]nimo|%/i.test(l) && !/https?:/.test(l)).slice(0, 4).join("\n");
+        // palavra do título em maiúsculas (CHEGOU, ESGOTANDO) vem em codes e o ingest tira depois: tenta só com os que têm número
+        const regra = (regrasPorCodigo(p.text, codes) ?? regrasPorCodigo(p.text, codes.filter((c) => /\d/.test(c))))?.join("\n") ?? p.text.split("\n").map((l) => l.trim()).filter((l) => /off|desconto|acima|limite|m[ií]nimo|%/i.test(l) && !/https?:/.test(l)).slice(0, 4).join("\n");
         const regra1 = (regra.split("\n")[0] || "").replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{FE0F}🎟📍✅🔥💥]/gu, "").trim();
         for (const perfilCupom of perfisCupom) res.enviados.push({
           source: origem.source, source_channel: origem.canal, kind: "cupom", perfil: perfilCupom,
@@ -550,7 +583,7 @@ async function processarPosts(ctx, res, fresh, origem) {
           title: `Cupom ${LOJA_NOME[loja]}${regra1 ? ": " + regra1 : ""}`.slice(0, 200),
           image_url: null, coupon_code: codes[0], // cupom: sem a foto do canal (marca deles) — 10/Out
           extra_text: regra || null,
-          coupon_meta: { codes, loja, regra, post: origem.postUrl(p) },
+          coupon_meta: { codes, loja, regra, post: origem.postUrl(p), ...(SELECIONADOS.test(p.text) ? { selecionados: true } : {}) },
         });
       }
     } catch (e) {
@@ -749,4 +782,4 @@ function quebrarLista(text) {
 }
 function tituloCurto(t) { let s = String(t).split(/\s[|–]\s/)[0].trim(); if (s.length > 110) s = s.slice(0, 110).replace(/[\s,;:-]+\S*$/, "") + "…"; return s; }
 
-if (typeof module !== "undefined") module.exports = { runLeitor, runLeitorWhatsApp, processarPosts, parseChannel, classify, extractCodes, titleOf, pricesOf, promoFlags };
+if (typeof module !== "undefined") module.exports = { runLeitor, runLeitorWhatsApp, processarPosts, parseChannel, classify, extractCodes, titleOf, pricesOf, promoFlags, regrasPorCodigo };
