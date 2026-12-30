@@ -790,6 +790,11 @@ async function listaCuponsMl(db: DB, c: AutoCampaign, dayStart: string): Promise
     }
   }
   if (codes.length < 2) return "poucos do ML";
+  // 30/12: a lista das 13h levou 4 códigos que os canais dizem valer só numa lista de produtos, sem avisar. Basta um canal
+  // ter marcado (coupon_meta.selecionados) pra regra dizer.
+  const soSelecionados = new Set<string>();
+  for (const o of ml) if (o.coupon_meta?.selecionados) for (const k of (o.coupon_meta.codes ?? [])) soSelecionados.add(String(k).toUpperCase());
+  codes.forEach((k, i) => { if (soSelecionados.has(k) && !/selecionad/i.test(regras[i] ?? "")) regras[i] = [regras[i], "só em produtos selecionados"].filter(Boolean).join(", "); });
   const { data: novo, error } = await db.from("offers").insert({
     source: "auto", source_ref: ref, kind: "cupom", platform: "ml", status: "queued", perfil_id: c.perfil_id,
     title: "Cupons Mercado Livre", url: links[0], affiliate_url: links[0], image_url: ml.find((o) => o.image_url)?.image_url ?? null,
