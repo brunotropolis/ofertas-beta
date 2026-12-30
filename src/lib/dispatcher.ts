@@ -75,6 +75,8 @@ interface QueueItem {
   id: string;
   offer_id: string;
   campaign_ids: string[];
+  /** 29/12: início do envio (o post conta na hora em que começa) */
+  published_at?: string | null;
 }
 interface Phone {
   id: string;
@@ -631,7 +633,8 @@ async function pickNextForCampaign(db: DB, campaignId: string, fora: { ini: numb
 export async function publishQueueItemForCampaign(
   db: DB,
   queueItem: QueueItem,
-  campaign: Campaign
+  campaign: Campaign,
+  retomar = false // 29/12: post cortado no meio, manda só pros grupos que não receberam
 ): Promise<{ successes: number; failures: number }> {
   const perfilBase = await resolvePerfilWaha(db, campaign.perfil_id);
   const perfilWaha = perfilBase ? await pickWaha(db, perfilBase, campaign.id) : null;
@@ -647,8 +650,13 @@ export async function publishQueueItemForCampaign(
 
   if (!offer) throw new Error("offer não encontrado");
   const phoneList = (phones ?? []) as Phone[];
-  const groupList = (groups ?? []) as Group[];
+  let groupList = (groups ?? []) as Group[];
   if (groupList.length === 0) throw new Error("nenhum grupo habilitado na campanha");
+  if (retomar) {
+    const ja = await gruposQueReceberam(db, queueItem.id, campaign.id);
+    groupList = groupList.filter((g) => !ja.has(g.group_jid));
+    if (!groupList.length) { await maybeMarkQueueDone(db, queueItem); return { successes: 0, failures: 0 }; }
+  }
   const saudaveis = perfilBase
     ? await wahaSaudaveis(perfilBase, groupList.map((g) => g.waha_url).filter((u): u is string => !!u))
     : new Map<string, string>();
@@ -885,7 +893,7 @@ async function maybeMarkQueueDone(db: DB, item: QueueItem) {
   if (allDone) {
     await db
       .from("publication_queue")
-      .update({ status: "published", published_at: new Date().toISOString() })
+      .update({ status: "published", published_at: item.published_at ?? new Date().toISOString() })
       .eq("id", item.id);
     // só a campanha geral "gasta" a oferta; campanha de categoria (fraldas/cupons/enxoval) posta
     // a mesma oferta sem tirar ela do Ofertas Maternas (19/Out)
@@ -909,27 +917,82 @@ export interface TickResult {
   errors: string[];
 }
 
+/** grupos que já receberam este post nesta campanha */
+async function gruposQueReceberam(db: DB, queueId: string, campaignId: string): Promise<Set<string>> {
+  const { data, error } = await db.from("publication_log").select("group_jid")
+    .eq("queue_id", queueId).eq("campaign_id", campaignId).eq("status", "success").limit(1000);
+  if (error) throw new Error(`não deu pra ler quem já recebeu: ${error.message}`); // sem a lista, reenviar duplicaria
+  return new Set(((data ?? []) as { group_jid: string }[]).map((x) => x.group_jid));
+}
+
 /**
  * Item preso em "publishing" (o processo morreu no meio do envio — ex.: deploy durante o post, 19/Out)
- * trava a fila da campanha pra sempre. Sem envio novo há 20 min:
- *   - se chegou em algum grupo → "published" (reenviar duplicaria nos que já receberam)
- *   - se não chegou em nenhum → volta pra "pending"
+ * trava a fila da campanha pra sempre.
+ *   - não chegou em nenhum grupo, 20 min parado → volta pra "pending"
+ *   - chegou em algum grupo → 29/12 (Bruno: "pode resolver esses bugs"; a VPS caiu às 19h42 e 131 de 192 grupos ficaram
+ *     sem o post): a campanha retoma só com os grupos que faltam (retomarCortado). Era: fechava como "published" e
+ *     ninguém ficava sabendo. O que não dá pra retomar (passou de 2h, fora do horário, campanha parada) fecha como
+ *     "published" com "parcial: chegou em X grupos" no error_message.
  */
-async function destravarPresos(db: DB) {
-  const { data: presos } = await db.from("publication_queue").select("id, created_at").eq("status", "publishing").limit(20);
-  for (const q of (presos ?? []) as { id: string; created_at: string }[]) {
+const RETOMAR_ATE_MS = 2 * 3600_000; // depois disso o preço e o cupom já podem ser outros
+const PARADO_MS = 5 * 60_000; // sem nenhum envio há 5 min = ninguém está mandando (intervalo normal ~7 s, pausa de limite 30 s)
+interface Preso extends QueueItem { created_at: string; ultimo: number | null; ok: number }
+
+async function lerPresos(db: DB): Promise<Preso[]> {
+  const { data } = await db.from("publication_queue").select("id, offer_id, campaign_ids, created_at, published_at").eq("status", "publishing").limit(20);
+  const out: Preso[] = [];
+  for (const q of (data ?? []) as Omit<Preso, "ultimo" | "ok">[]) {
     const { data: ult } = await db.from("publication_log").select("sent_at").eq("queue_id", q.id)
       .order("sent_at", { ascending: false }).limit(1).maybeSingle();
-    // com envio: conta desde o último envio. Sem nenhum envio: created_at é quando ENTROU NA FILA
-    // (pode ter esperado o intervalo inteiro antes de começar) → só mexe depois de 90 min.
-    const ref = ult?.sent_at ? Date.parse(ult.sent_at as string) : Date.parse(q.created_at) + 70 * 60_000;
-    if (Date.now() - ref < 20 * 60_000) continue; // ainda pode estar enviando
-    const { count: ok } = await db.from("publication_log").select("id", { count: "exact", head: true })
+    const { count } = await db.from("publication_log").select("id", { count: "exact", head: true })
       .eq("queue_id", q.id).eq("status", "success");
+    out.push({ ...q, ultimo: ult?.sent_at ? Date.parse(ult.sent_at as string) : null, ok: count ?? 0 });
+  }
+  return out;
+}
+const daParaRetomar = (q: Preso, c: Campaign | undefined) =>
+  !!c && q.ok > 0 && q.campaign_ids.length === 1 && Date.now() - Date.parse(q.published_at ?? q.created_at) < RETOMAR_ATE_MS && !foraDaJanela(c);
+
+async function destravarPresos(db: DB, camps: Campaign[]): Promise<Preso[]> {
+  const presos = await lerPresos(db);
+  const retomaveis: Preso[] = [];
+  for (const q of presos) {
+    if (daParaRetomar(q, camps.find((c) => c.id === q.campaign_ids[0]))) { retomaveis.push(q); continue; }
+    // com envio: conta desde o último envio. Sem nenhum envio: desde que começou (antes de 29/12 não havia o início:
+    // vale a entrada na fila + 70 min)
+    const ref = q.ultimo ?? (q.published_at ? Date.parse(q.published_at) : Date.parse(q.created_at) + 70 * 60_000);
+    if (Date.now() - ref < 20 * 60_000) continue; // ainda pode estar enviando
     await db.from("publication_queue")
-      .update(ok ? { status: "published", published_at: new Date().toISOString() } : { status: "pending" })
+      .update(q.ok ? { status: "published", published_at: q.published_at ?? new Date().toISOString(), error_message: `parcial: envio cortado, chegou em ${q.ok} grupos` } : { status: "pending", published_at: null })
       .eq("id", q.id).eq("status", "publishing");
   }
+  return retomaveis;
+}
+
+/** Manda o post cortado pros grupos que faltam. true = a campanha trabalhou nele agora. */
+async function retomarCortado(db: DB, q: Preso, campaign: Campaign): Promise<boolean> {
+  // relê agora: a lista foi montada no começo da rodada e outra rodada pode ter terminado (ou estar mandando) este post
+  const agora = (await lerPresos(db)).find((x) => x.id === q.id);
+  if (!agora || !daParaRetomar(agora, campaign)) return false;
+  if (Date.now() - (agora.ultimo ?? Date.now()) < PARADO_MS) return false; // ainda pode estar enviando (ou a versão antiga, no deploy)
+  // servidor recém-ligado: os números de WhatsApp voltam depois do painel. Espera todos, até 15 min.
+  const perfil = await resolvePerfilWaha(db, campaign.perfil_id);
+  if (perfil) {
+    const vivos = (await wahaSaudaveis(perfil)).size, todos = new Set([perfil.waha_url, ...perfil.waha_urls].filter(Boolean)).size;
+    if (!vivos || (vivos < todos && process.uptime() < 15 * 60)) return false;
+  }
+  let motivo = "";
+  try {
+    await publishQueueItemForCampaign(db, q, campaign, true);
+  } catch (e) { motivo = e instanceof Error ? e.message : String(e); } // preço mudou, cupom venceu: fica nos que já receberam
+  const { count: total } = await db.from("campaign_groups").select("id", { count: "exact", head: true }).eq("campaign_id", campaign.id).eq("is_enabled", true);
+  const recebeu = (await gruposQueReceberam(db, q.id, campaign.id)).size;
+  await db.from("publication_queue").update({
+    status: "published", published_at: q.published_at ?? new Date().toISOString(),
+    error_message: recebeu < (total ?? 0) ? `parcial: envio cortado, chegou em ${recebeu} de ${total} grupos${motivo ? ` (${motivo})` : ""}` : null,
+  }).eq("id", q.id);
+  console.log("[retomar]", q.id, `${q.ok} > ${recebeu} de ${total}`, motivo);
+  return true;
 }
 
 /** 23/12: o relógio roda a cada minuto e um post pode levar mais que isso até o 1º envio (confere preço, link,
@@ -950,7 +1013,7 @@ export async function tickAll(db: DB): Promise<TickResult> {
   const camps = (campaigns ?? []) as Campaign[];
   result.campaigns_checked = camps.length;
 
-  await destravarPresos(db);
+  const cortados = await destravarPresos(db, camps);
 
   for (const campaign of camps) {
     if (Date.now() - (emEnvio.get(campaign.id) ?? 0) < TRAVA_MAX_MS) continue; // outra rodada está com ela
@@ -959,13 +1022,16 @@ export async function tickAll(db: DB): Promise<TickResult> {
     try {
       if (ehDia1111() && campaign.perfil_id === PERFIL_GEEK) continue; // 11/11: nada no Brunotropolis (Bruno, 10/Nov)
       const fora = foraDaJanela(campaign);
+      const cortado = cortados.find((q) => q.campaign_ids[0] === campaign.id);
+      if (cortado && (await retomarCortado(db, cortado, campaign))) { result.publications++; continue; }
       if (!(await campaignIsDue(db, campaign))) continue;
       result.campaigns_due++;
 
       const item = await pickNextForCampaign(db, campaign.id, fora);
       if (!item) continue;
 
-      await db.from("publication_queue").update({ status: "publishing" }).eq("id", item.id);
+      item.published_at = new Date().toISOString(); // início do envio: é a hora em que o post conta na grade
+      await db.from("publication_queue").update({ status: "publishing", published_at: item.published_at }).eq("id", item.id);
 
       try {
         const { successes, failures } = await publishQueueItemForCampaign(db, item, campaign);
@@ -985,14 +1051,15 @@ export async function tickAll(db: DB): Promise<TickResult> {
             desiste = (erros ?? 0) >= failures * MAX_RODADAS_SEM_ENVIO;
           }
           await db.from("publication_queue").update(desiste
-            ? { status: "error", error_message: `não chegou em nenhum grupo em ${MAX_RODADAS_SEM_ENVIO} rodadas (ver publication_log)` }
-            : { status: "pending" }).eq("id", item.id);
+            ? { status: "error", published_at: null, error_message: `não chegou em nenhum grupo em ${MAX_RODADAS_SEM_ENVIO} rodadas (ver publication_log)` }
+            : { status: "pending", published_at: null }).eq("id", item.id);
         }
       } catch (innerErr) {
         await db
           .from("publication_queue")
           .update({
             status: "error",
+            published_at: null,
             error_message: innerErr instanceof Error ? innerErr.message : String(innerErr),
           })
           .eq("id", item.id);

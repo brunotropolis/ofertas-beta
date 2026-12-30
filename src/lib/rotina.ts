@@ -46,6 +46,14 @@ export function inicioDaHora(): string {
 /** quantos posts a hora já devia ter soltado até este minuto (espalha por igual dentro da hora) */
 export const devidoAteAgora = () => Math.ceil(alvoDaHora() * (brt().getUTCMinutes() + 1) / 60);
 
+/**
+ * 29/12 (Bruno: "pode resolver esses bugs"): o post conta na hora em que COMEÇA (published_at passou a ser o início do
+ * envio). Antes contava no fim: post que terminava 18h02 gastava uma vaga das 18h e a grade perdia posts todo dia.
+ * Vale pra hora: o que espera na fila e o que começou (saindo ou já publicado) desde h0.
+ */
+export const contaNaHora = (r: { status?: string | null; published_at?: string | null }, h0: string): boolean =>
+  r.status === "pending" || ((r.status === "publishing" || r.status === "published") && (r.published_at ? r.published_at >= h0 : r.status === "publishing"));
+
 /** loja do post, do jeito da rotina (Natura e Avon pela loja da Day) */
 export function lojaRotina(o: { platform?: string | null; url?: string | null; affiliate_url?: string | null }): LojaRotina | "outra" {
   if (/natura\.com/i.test(`${o.url ?? ""} ${o.affiliate_url ?? ""}`)) return "natura";

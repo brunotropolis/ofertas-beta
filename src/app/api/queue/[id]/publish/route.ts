@@ -51,7 +51,8 @@ export async function POST(_: Request, { params }: Params) {
     .select("id, name, timer_minutes")
     .in("id", pendingCampaignIds);
 
-  await db.from("publication_queue").update({ status: "publishing" }).eq("id", id);
+  const inicio = new Date().toISOString(); // 29/12: o post conta na hora em que começa
+  await db.from("publication_queue").update({ status: "publishing", published_at: inicio }).eq("id", id);
 
   const results: {
     campaign_id: string;
@@ -66,7 +67,7 @@ export async function POST(_: Request, { params }: Params) {
     try {
       const { successes, failures } = await publishQueueItemForCampaign(
         db,
-        { id: item.id, offer_id: item.offer_id, campaign_ids: item.campaign_ids },
+        { id: item.id, offer_id: item.offer_id, campaign_ids: item.campaign_ids, published_at: inicio },
         c
       );
       results.push({
@@ -93,7 +94,7 @@ export async function POST(_: Request, { params }: Params) {
     .eq("id", id)
     .maybeSingle();
   if (fresh && (fresh as { status: string }).status === "publishing") {
-    await db.from("publication_queue").update({ status: "pending" }).eq("id", id);
+    await db.from("publication_queue").update({ status: "pending", published_at: null }).eq("id", id);
   }
 
   return NextResponse.json({ results });

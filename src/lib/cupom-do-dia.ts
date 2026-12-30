@@ -24,6 +24,8 @@ const CATEGORIA = /selecionad|itens|categoria|produtos? |moda|beleza|casa|decor|
  */
 const CODIGO_RESTRITO = /GARNIER|LOREAL|MAYBELLINE|ELSEVE|KERASTASE|REDKEN|NIVEA|CETAPHIL|ISDIN|LAROCHE|AVENE|DARROW|MANTECORP|SECULUS|LOGITECH|SKINCARE|TECH|CONSTRU|FERRAMENTA|VEIC|AUTOMELI|OFFAUTO|AUTOEMOTO|MUNDOAUTO|GARAGEM|CAPACETE|MODA|FASHION|GAMER|PANETTONE/;
 export const codigoRestrito = (code: string) => CODIGO_RESTRITO.test(code.toUpperCase());
+/** "em Beleza", "para Moda & Bem-Estar", "válido em Decoração": o cupom é de um departamento, não da loja */
+const DEPARTAMENTO = /(?:^|\s)(?:em|para)\s+(?:produtos\s+(?:de|para)\s+)?(?:beleza|moda|decora|casa\b|m[oó]veis|eletr[oô]|eletros|celular|inform[aá]tica|supermercado|mercado\b(?!\s+livre)|esporte|games?\b|auto\b|automot|ferrament|pet\b|bebidas?|constru|perfum|maquiagem|skincare)/i;
 const money = (s: string) => parseFloat(s.replace(/\./g, "").replace(",", "."));
 
 const brl = (n: number) => "R$" + (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ","));
@@ -63,7 +65,8 @@ export async function codigosDeCategoria(db: SupabaseClient): Promise<Set<string
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   for (const o of (data ?? []) as any[]) {
     const ks: string[] = o.coupon_meta?.codes?.length ? o.coupon_meta.codes : o.coupon_code ? [o.coupon_code] : [];
-    if (ks.length === 1) out.add(`${o.platform}:${String(ks[0]).toUpperCase()}`);
+    // 29/12: aviso com o departamento no título ("Cupons Mercado Livre para Beleza") vale pra todos os códigos dele
+    if (ks.length === 1 || o.coupon_meta?.departamento) for (const k of ks) out.add(`${o.platform}:${String(k).toUpperCase()}`);
   }
   return out;
 }
@@ -95,6 +98,11 @@ export async function loadCuponsDoDia(db: SupabaseClient): Promise<CupomDia[]> {
   // sem dizer. Código que algum canal marcou assim não vale como cupom de loja inteira.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   for (const o of (data ?? []) as any[]) if (o.coupon_meta?.selecionados) for (const k of o.coupon_meta.codes ?? []) soCategoria.add(`${o.platform}:${String(k).toUpperCase()}`);
+  // 29/12: um canal escreve o departamento na linha do código ("15% OFF máx R$40 em Beleza: 1MELIW") e outro repete o
+  // código sem dizer. Vale o aviso que diz: o código não cola em produto nenhum.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  for (const o of (data ?? []) as any[]) for (const l of String(o.coupon_meta?.regra || o.extra_text || "").split("\n"))
+    if (DEPARTAMENTO.test(l)) for (const k of o.coupon_meta?.codes ?? []) if (l.toUpperCase().includes(String(k).toUpperCase())) soCategoria.add(`${o.platform}:${String(k).toUpperCase()}`);
   const out = new Map<string, CupomDia>();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   for (const o of (data ?? []) as any[]) {

@@ -22,7 +22,8 @@ import { escolherPorCategoria, codigoComRegra, codigoDaPagina, type Categoria } 
 import { regraDoCodigo, qtyFromTitle } from "@/lib/caption";
 import { codigosDeCategoria } from "@/lib/cupom-do-dia";
 import { tetoDoDia } from "@/lib/fim-de-semana";
-import { usaRotina, lojaRotina, lojasAtrasadas, inicioDaHora, totalDoDia, janelaRotina, horaBrt, lojasDaProximaHora, MAGALU_SO_CUPOM, type LojaRotina } from "@/lib/rotina";
+import { usaRotina, lojaRotina, lojasAtrasadas, inicioDaHora, totalDoDia, janelaRotina, horaBrt, lojasDaProximaHora, MAGALU_SO_CUPOM, contaNaHora, type LojaRotina } from "@/lib/rotina";
+import { mesmoProduto } from "@/lib/mesmo-produto";
 import { comPlantao, emPausaPlantao, plantaoHoje } from "@/lib/plantao";
 import { caminhoDaUrl, pedirLeituraMagalu } from "@/lib/magalu";
 import { foraDoPerfil, SINAL_BEBE, MARCA_BOA, EQUIP, ALIMENTA, CASA, BELEZA, catDe } from "@/lib/regras-perfil";
@@ -300,9 +301,9 @@ export async function escolherOfertas(db: DB, c: AutoCampaign, n: number, daySta
   if (rotina) {
     const h0 = inicioDaHora();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    for (const r of (hoje ?? []) as any[]) if (r.offer && (r.status === "pending" || r.status === "publishing" || (r.status === "published" && r.published_at >= h0))) {
+    for (const r of (hoje ?? []) as any[]) if (r.offer && contaNaHora(r, h0)) {
       const l = lojaRotina(r.offer); naHora.set(l, (naHora.get(l) ?? 0) + 1);
-      if (r.status !== "published") naFila.set(l, (naFila.get(l) ?? 0) + 1);
+      if (r.status === "pending") naFila.set(l, (naFila.get(l) ?? 0) + 1);
     }
     // 21/12 revisão: o que sobrou na fila de ontem sai primeiro hoje e também conta na hora
     const { data: velhos } = await db.from("publication_queue").select("offer:offers(platform, url, affiliate_url)")
@@ -331,7 +332,7 @@ export async function escolherOfertas(db: DB, c: AutoCampaign, n: number, daySta
   if (rotina) {
     const h0 = inicioDaHora();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    for (const r of (hoje ?? []) as any[]) if (r.offer && precoMl(r.offer) > 200 && (r.status === "pending" || r.status === "publishing" || (r.status === "published" && r.published_at >= h0))) mlCaroHora++;
+    for (const r of (hoje ?? []) as any[]) if (r.offer && precoMl(r.offer) > 200 && contaNaHora(r, h0)) mlCaroHora++;
   }
   let nMlSabao = feitos.filter((o) => soMlProduto(o) && ML_SABAO.test(o.title || "")).length;
   let nMlPomada = feitos.filter((o) => soMlProduto(o) && ML_POMADA.test(o.title || "")).length;
@@ -385,7 +386,10 @@ export async function escolherOfertas(db: DB, c: AutoCampaign, n: number, daySta
   let nGeek = feitos.filter((o: any) => o.perfil_id === PERFIL_GEEK).length;
   const usados = new Set(feitos.map((o) => chaveProduto(o.title)));
   const idsUsados = new Set(feitos.map((o) => idOferta(o)).filter(Boolean) as string[]);
-  const jaFoi = (o: Cand) => usados.has(chaveProduto(o.title)) || (!!idOferta(o) && idsUsados.has(idOferta(o)!));
+  // 29/12: o mesmo produto de outra loja também conta como repetido no dia (colônia Kaiak: 10h50 no ML e 13h59 na Natura)
+  const titulosHoje = maternas ? feitos.filter((o) => o.kind !== "cupom").map((o) => ({ t: o.title, l: lojaRotina(o) })) : [];
+  const jaFoi = (o: Cand) => usados.has(chaveProduto(o.title)) || (!!idOferta(o) && idsUsados.has(idOferta(o)!))
+    || (maternas && o.kind !== "cupom" && titulosHoje.some((x) => x.l !== lojaRotina(o) && mesmoProduto(x.t, o.title)));
 
   const dupla = ehDataDupla();
   // 26/Nov: extra_text e promo_meta entram pra lista de bloqueio e venda internacional (bloqueados.ts)
@@ -657,6 +661,7 @@ export async function escolherOfertas(db: DB, c: AutoCampaign, n: number, daySta
     if (!o) break;
     escolhidos.push(o);
     usados.add(chaveProduto(o.title));
+    if (maternas && o.kind !== "cupom") titulosHoje.push({ t: o.title, l: lojaRotina(o) });
     const pid = idOferta(o);
     if (pid) idsUsados.add(pid);
     if (o.source === "telegram") nTele++; else if (o.source === "auto") nAuto++;
@@ -863,7 +868,7 @@ async function lojasLivresNaHora(db: DB, c: AutoCampaign, dayStart: string): Pro
   const h0 = inicioDaHora();
   const naHora = new Map<string, number>();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  for (const r of (data ?? []) as any[]) if (r.offer && (r.status === "pending" || r.status === "publishing" || (r.status === "published" && r.published_at >= h0))) {
+  for (const r of (data ?? []) as any[]) if (r.offer && contaNaHora(r, h0)) {
     const l = lojaRotina(r.offer); naHora.set(l, (naHora.get(l) ?? 0) + 1);
   }
   return lojasAtrasadas(naHora);
@@ -900,7 +905,7 @@ async function posicaoMontada(db: DB, c: AutoCampaign): Promise<number> {
 async function furarComExclusiva(db: DB, c: AutoCampaign, dayStart: string): Promise<string> {
   const { data: hoje } = await db
     .from("publication_queue")
-    .select("status, created_at, published_at, offer:offers(url, source_ref, affiliate_url, platform, title, promo_meta)")
+    .select("status, created_at, published_at, offer:offers(kind, url, source_ref, affiliate_url, platform, title, promo_meta)")
     .contains("campaign_ids", [c.id])
     .gte("created_at", dayStart)
     .limit(500);
@@ -933,7 +938,8 @@ async function furarComExclusiva(db: DB, c: AutoCampaign, dayStart: string): Pro
     // (saiu bebedouro Britânia de R$ 290 como exclusiva às 13h38)
     && !(c.perfil_id === PERFIL_MATERNAS && (c.categoria ?? "geral") === "geral" && o.platform === "amazon" && (o.price_current ?? 0) > 200 && !isFralda(o.title || ""))
     && !(regrasEx?.so_categorias && !categoriaDe(regrasEx, o))
-    && !(idOferta(o) && ids.has(idOferta(o))) && !nomes.has(chaveProduto(o.title)));
+    && !(idOferta(o) && ids.has(idOferta(o))) && !nomes.has(chaveProduto(o.title))
+    && !(c.perfil_id === PERFIL_MATERNAS && feitos.some((x) => x.kind !== "cupom" && lojaRotina(x) !== lojaRotina(o) && mesmoProduto(x.title, o.title))));
   if (!vivos.length) return "sem exclusiva no ar";
   // 22/12 (pente das 9h46: 5 exclusivas da Amazon furaram a grade e o ML das 8h e 9h ficou sem produto): na rotina a
   // exclusiva só entra se a loja dela ainda deve post na hora (mesma conta do escolherOfertas)
@@ -941,7 +947,7 @@ async function furarComExclusiva(db: DB, c: AutoCampaign, dayStart: string): Pro
     const h0 = inicioDaHora();
     const naHora = new Map<string, number>();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    for (const r of (hoje ?? []) as any[]) if (r.offer && (r.status === "pending" || r.status === "publishing" || (r.status === "published" && r.published_at >= h0))) {
+    for (const r of (hoje ?? []) as any[]) if (r.offer && contaNaHora(r, h0)) {
       const l = lojaRotina(r.offer); naHora.set(l, (naHora.get(l) ?? 0) + 1);
     }
     const livres = lojasAtrasadas(naHora);

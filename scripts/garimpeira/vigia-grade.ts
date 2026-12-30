@@ -37,7 +37,7 @@ async function avisar(nivel: "urgente" | "resumo", chave: string, texto: string)
   const grade = gradeDaHora(h);
   const alvo = Object.values(grade).reduce((a, b) => a + (b ?? 0), 0);
   if (!alvo) return console.log(`hora ${h}: fora da grade`);
-  const fila = await todos(`publication_queue?select=id,published_at,created_by,offer:offers(title,platform,url,affiliate_url,promo_meta)&campaign_ids=cs.{${CAMPANHA}}&status=eq.published&published_at=gte.${ini}&published_at=lt.${fim}`);
+  const fila = await todos(`publication_queue?select=id,published_at,created_by,offer:offers(title,platform,url,affiliate_url,promo_meta)&campaign_ids=cs.{${CAMPANHA}}&status=in.(published,publishing)&published_at=gte.${ini}&published_at=lt.${fim}`);
   const auto = fila.filter((q: { created_by: string | null }) => !q.created_by);
   const saiu: Record<string, number> = {};
   for (const q of auto) { const l = lojaRotina(q.offer ?? {}); saiu[l] = (saiu[l] ?? 0) + 1; }

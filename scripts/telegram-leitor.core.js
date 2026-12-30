@@ -247,6 +247,24 @@ function regrasPorCodigo(t, codes) {
   return codes.map((c) => `${m.get(c).replace(/[\s.:]+$/, "")}${sel && !SELECIONADOS.test(m.get(c)) ? " (produtos selecionados)" : ""}: ${c}`);
 }
 
+// 29/12 (MELIGARNIER): "Cupons Mercado Livre para Beleza" no título e as regras soltas embaixo. O título se perdia e o código
+// de beleza colou em 3 produtos de bebê. Acha o departamento nas linhas de título (sem código e sem valor de desconto).
+const DEPTO = /(?:^|\s)(?:em|para)\s+(?:produtos\s+(?:de|para)\s+)?((?:beleza|moda|decora|casa\b|m[oó]veis|eletr[oô]|eletros|celular|inform[aá]tica|supermercado|esporte|games?\b|auto\b|automot|ferrament|pet\b|bebidas?|constru|perfum|maquiagem|skincare)[^\n!:.,]*)/i;
+function departamentoDoTitulo(t, codes) {
+  for (const l of t.split("\n")) {
+    if (codes.some((c) => l.includes(c))) break; // só o que vem antes do primeiro código
+    if (!/cupo[mn]/i.test(l) || /\d+\s*%|R\$\s*\d|https?:/.test(l) || BABY.test(l)) continue;
+    const m = l.match(DEPTO);
+    if (m) return m[1].replace(/[^\p{L}\s&-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 30);
+  }
+  return null;
+}
+const comDepartamento = (regra, d) => regra.split("\n").map((l) => {
+  if (!/\d+\s*%|R\$\s*\d/.test(l) || DEPTO.test(l)) return l;
+  const m = l.match(/^(.*?)(:\s*[A-Z0-9]{3,})$/);
+  return m ? `${m[1]} em ${d}${m[2]}` : `${l} em ${d}`;
+}).join("\n");
+
 // ── 3. Resolver encurtador → URL final ────────────────────────────────────
 async function resolve(ctx, url) {
   let u = url;
@@ -574,7 +592,9 @@ async function processarPosts(ctx, res, fresh, origem) {
         if (!loja || !affiliate_url) { res.sem_link++; continue; }
         if (loja === "magalu" && perfisCupom[0] === "ofertas-maternas" && !BABY.test(p.text)) perfisCupom = ["ofertas-maternas", "ofertas-lar", "ofertas-mae"];
         // palavra do título em maiúsculas (CHEGOU, ESGOTANDO) vem em codes e o ingest tira depois: tenta só com os que têm número
-        const regra = (regrasPorCodigo(p.text, codes) ?? regrasPorCodigo(p.text, codes.filter((c) => /\d/.test(c))))?.join("\n") ?? p.text.split("\n").map((l) => l.trim()).filter((l) => /off|desconto|acima|limite|m[ií]nimo|%/i.test(l) && !/https?:/.test(l)).slice(0, 4).join("\n");
+        const depto = departamentoDoTitulo(p.text, codes);
+        const regra0 = (regrasPorCodigo(p.text, codes) ?? regrasPorCodigo(p.text, codes.filter((c) => /\d/.test(c))))?.join("\n") ?? p.text.split("\n").map((l) => l.trim()).filter((l) => /off|desconto|acima|limite|m[ií]nimo|%/i.test(l) && !/https?:/.test(l)).slice(0, 4).join("\n");
+        const regra = depto ? comDepartamento(regra0, depto) : regra0;
         const regra1 = (regra.split("\n")[0] || "").replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{FE0F}🎟📍✅🔥💥]/gu, "").trim();
         for (const perfilCupom of perfisCupom) res.enviados.push({
           source: origem.source, source_channel: origem.canal, kind: "cupom", perfil: perfilCupom,
@@ -583,7 +603,7 @@ async function processarPosts(ctx, res, fresh, origem) {
           title: `Cupom ${LOJA_NOME[loja]}${regra1 ? ": " + regra1 : ""}`.slice(0, 200),
           image_url: null, coupon_code: codes[0], // cupom: sem a foto do canal (marca deles) — 10/Out
           extra_text: regra || null,
-          coupon_meta: { codes, loja, regra, post: origem.postUrl(p), ...(SELECIONADOS.test(p.text) ? { selecionados: true } : {}) },
+          coupon_meta: { codes, loja, regra, post: origem.postUrl(p), ...(SELECIONADOS.test(p.text) || depto ? { selecionados: true } : {}), ...(depto ? { departamento: depto } : {}) },
         });
       }
     } catch (e) {
@@ -782,4 +802,4 @@ function quebrarLista(text) {
 }
 function tituloCurto(t) { let s = String(t).split(/\s[|–]\s/)[0].trim(); if (s.length > 110) s = s.slice(0, 110).replace(/[\s,;:-]+\S*$/, "") + "…"; return s; }
 
-if (typeof module !== "undefined") module.exports = { runLeitor, runLeitorWhatsApp, processarPosts, parseChannel, classify, extractCodes, titleOf, pricesOf, promoFlags, regrasPorCodigo };
+if (typeof module !== "undefined") module.exports = { runLeitor, runLeitorWhatsApp, processarPosts, parseChannel, classify, extractCodes, titleOf, pricesOf, promoFlags, regrasPorCodigo, departamentoDoTitulo, comDepartamento };

@@ -94,6 +94,14 @@ export function termometroDeCasa(t: string): boolean {
   return TERMO_COZINHA.test(t) || (TERMO_CASA.test(t) && !/beb[eê]|\bbaby\b|infantil|febre|corporal|\btesta\b|ouvido|banho|banheira/i.test(t));
 }
 
+/** 29/12 (Bruno: "pode resolver esses bugs"): sapatinho "Vermelho Natal" saiu dia 29. Produto de Natal só de outubro a 25/12.
+ *  "Pré-natal" (gestante) não é Natal; a cidade de Natal não aparece em título de produto. */
+export function natalForaDeEpoca(t: string, agora = new Date()): boolean {
+  if (!/\bnatal\b|natalin[oa]s?\b|papai noel|mam[aã]e noel|\bnoel\b/i.test(t.replace(/pr[eé][- ]?natal/gi, ""))) return false;
+  const d = new Date(agora.getTime() - 3 * 3600_000), m = d.getUTCMonth() + 1;
+  return m < 10 || (m === 12 && d.getUTCDate() > 25);
+}
+
 export function foraDoPerfil(perfilId: string | null | undefined, titulo: string | null | undefined): string | null {
   const t = titulo || "";
   if (!t) return null;
@@ -104,6 +112,7 @@ export function foraDoPerfil(perfilId: string | null | undefined, titulo: string
       if (CRIANCA_MAIOR.test(t) && !/\b(0|1|2|3) ?(a|\+|meses)/i.test(t)) return "brinquedo de criança maior";
       // 21/12 (revisão da Garimpeira, simulação de 22/12): passavam por "baby"/"talher"/"infantil" no título
       if (/baby ?look|baby ?doll|baby[ -]?tees?\b|faqueiro|\bescolar\b|chaveiro|llavero|dry ?fit|\btreino\b|academia|fitness/i.test(t)) return "fora do tema (adulto, escola, cozinha)";
+      if (natalForaDeEpoca(t)) return "produto de Natal fora de época";
       if (termometroDeCasa(t)) return "termômetro de cozinha ou de ambiente";
       // 24/12: "Manta Asfáltica ... Telhado" passava por "manta" (simulação do mix novo)
       if (/asf[aá]ltic/i.test(t)) return "material de construção";
