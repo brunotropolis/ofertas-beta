@@ -298,7 +298,9 @@ function chamadaEquipe(offer: CaptionOffer): string | null {
   const ex = chamadaExclusiva(offer);
   if (ex) return ex;
   const t = offer.title || "";
-  for (const [re, ch] of FAM_CHAMADA) if (re.test(t)) return ch;
+  // 30/12: cadeirinha que começa em 9 kg ou mais (ex.: 15 a 36 kg) é de criança maior, não de enxoval
+  const pesoMin = /cadeirinha|assento/i.test(t) ? Number((t.match(/(\d+)\s*(?:kg)?\s*(?:-|a|à|até)\s*\d+\s*kg/i) || [])[1] || 0) : 0;
+  for (const [re, ch] of FAM_CHAMADA) if (re.test(t) && !(pesoMin >= 9 && ch.includes("ENXOVAL"))) return ch;
   if (offer.promo_meta?.menor_30d) return "MENOR PREÇO🤩";
   const a = offer.price_current, o = offer.price_original;
   const pct = a && o && o > a ? (1 - a / o) * 100 : 0;
@@ -308,6 +310,14 @@ function chamadaEquipe(offer: CaptionOffer): string | null {
 function nomeEquipe(offer: CaptionOffer): string {
   const n = offer.promo_meta?.nome_curto?.trim(), d = offer.promo_meta?.detalhe?.trim();
   if (n && d && (n + " " + d).length <= 80) return n + " " + d;
+  if (n && d) {
+    // 30/12: detalhe comprido sumia inteiro e levava junto peso, tamanho, idade e quantidade (cadeirinha 15-36kg,
+    // sutiã 48, kit 30 un). Agora ficam os pedaços com número ou tamanho que couberem em 80 letras.
+    let nome = n;
+    for (const p of d.split(/,\s+|;\s*|\.\s+|\s+-\s+/).map((x) => x.trim()))
+      if (/\d|\btamanho\b/i.test(p) && (nome + ", " + p).length <= 80) nome += (nome === n ? " " : ", ") + p;
+    return nome;
+  }
   return n || (offer.title || "").trim();
 }
 function deConfiavel(offer: CaptionOffer, minPct = 0): number | null {
