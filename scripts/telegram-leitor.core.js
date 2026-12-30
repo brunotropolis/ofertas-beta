@@ -174,7 +174,7 @@ function extractCodes(t, rotulado) {
       }
     }
   }
-  return codes.slice(0, 6);
+  return codes.slice(0, 12); // 30/12: era 6 e o aviso de 9 códigos perdia os últimos
 }
 
 function titleOf(t) {
@@ -218,33 +218,59 @@ function promoFlags(t) {
 // 29/12 (aviso das 9h19: 6 códigos em cima e 4 regras soltas embaixo): cada código fica com a regra dele, na mesma linha
 // ("22% OFF, limite de R$500: PRECINHO22"). O canal escreve regra > código ou código > regra; se o post não segue uma das
 // duas ordens do começo ao fim, null (não adivinha). "Produtos selecionados" vai junto, pra não valer como cupom geral.
-const SELECIONADOS = /(?:produtos|itens)\s+selecionad/i;
+// 30/12: "Na lista: <link>" / "Lista: <link>" (cuponsm) também é cupom que só vale numa lista de produtos.
+const NA_LISTA = /^[^\p{L}\n]*(?:na\s+)?lista\s*:|v[aá]lido nessa lista/imu;
+const PROD_SELECIONADOS = /(?:produtos|itens)\s+selecionad/i;
+const SELECIONADOS = { test: (t) => PROD_SELECIONADOS.test(t) || NA_LISTA.test(t) };
+// 30/12: palavra gritada do título ("CORREEEE", "CUPONS BELEZA") não é código. Só tira se sobrar algum.
+function semPalavraDoTitulo(t, codes) {
+  const [tit, ...resto] = t.split("\n").filter((l) => l.trim());
+  const corpo = resto.join("\n");
+  const bons = codes.filter((c) => !/([A-Z])\1{2,}/.test(c) && (/\d/.test(c) || corpo.includes(c) || !(tit || "").includes(c)));
+  return bons.length ? bons : codes;
+}
 function regrasPorCodigo(t, codes) {
   if (!codes.length) return null;
   const limpa = (l) => l.replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{FE0F}▪*]/gu, "").replace(/\s+/g, " ").trim();
-  const ev = [];
+  let ev = [], ultimo = null; // x = linha de texto ou link no meio
+  const naLista = new Set();
   for (const l0 of t.split("\n")) {
     const l = limpa(l0);
-    if (!l || /https?:/.test(l)) continue;
+    if (!l) continue;
+    if (/https?:/.test(l)) { ev.push({ x: 1 }); if (NA_LISTA.test(l) && ultimo) ultimo.forEach((c) => naLista.add(c)); continue; }
     const cs = codes.filter((c) => new RegExp(`(?:^|[^A-Z0-9])${c}(?:$|[^A-Z0-9])`).test(l));
-    if (cs.length > 1) return null;
+    if (cs.length) ultimo = cs;
+    if (cs.length > 1) {
+      if (/\d+\s*%|R\$\s*\d/.test(l)) return null; // vários códigos e valor na mesma linha: não dá pra saber qual é de qual
+      ev.push({ cs }); continue;
+    }
     const semCod = cs.length ? limpa(l.replace(cs[0], "")).replace(/^(?:usem?\s+o\s+)?cupo[mn]:?\s*$/i, "").replace(/[\s:–-]+$/, "") : l;
     const regra = /\d+\s*%|R\$\s*\d/.test(semCod) && /off|desconto|acima|limit|m[aá]x|m[ií]nimo/i.test(semCod) ? semCod : null;
-    if (cs.length && regra) ev.push({ c: cs[0], r: regra }); else if (cs.length) ev.push({ c: cs[0] }); else if (regra) ev.push({ r: regra });
+    if (cs.length && regra) ev.push({ cs, r: regra }); else if (cs.length) ev.push({ cs }); else ev.push(regra ? { r: regra } : { x: 1 });
   }
+  // código, outra coisa, código: o 1º tem bloco próprio com regra que não entendi ("220 OFF em TVs"). Não herda a do vizinho.
+  const solto = ev.some((e, i) => { if (!e.cs || e.r || !ev[i + 1]?.x) return false; const p = ev.slice(i + 1).find((y) => !y.x); return !!p?.cs; });
+  ev = ev.filter((e) => !e.x);
   const m = new Map();
-  if (ev.every((e) => e.c && e.r)) ev.forEach((e) => m.set(e.c, e.r));
+  if (ev.every((e) => e.cs && e.r)) ev.forEach((e) => m.set(e.cs[0], e.r));
   else {
-    if (ev.length !== codes.length * 2 || ev.some((e) => e.c && e.r)) return null;
-    for (let i = 0; i < ev.length; i += 2) {
-      const [a, b] = [ev[i], ev[i + 1]];
-      if (!!a.c === !!b.c || !!a.c !== !!ev[0].c) return null;
-      m.set(a.c || b.c, a.r || b.r);
+    if (!ev.length || solto || ev.some((e) => e.cs && e.r)) return null;
+    // 30/12 (aviso das 9h15, "Usem os cupons,,, e SEUFAVORITO30"): uma regra pode valer pra vários códigos, na mesma linha ou
+    // em linhas seguidas. Blocos "regra > códigos" ou "códigos > regra", sempre na mesma ordem; duas regras seguidas = null.
+    const regraAntes = !ev[0].cs;
+    if (regraAntes !== !!ev[ev.length - 1].cs) return null;
+    let grupo = [], atual = null;
+    for (let i = 0; i < ev.length; i++) {
+      const e = ev[i];
+      if (e.r && i && ev[i - 1].r) return null;
+      if (regraAntes) { if (e.r) atual = e.r; else for (const c of e.cs) { if (m.has(c)) return null; m.set(c, atual); } }
+      else if (e.cs) grupo.push(...e.cs);
+      else { for (const c of grupo) { if (m.has(c)) return null; m.set(c, e.r); } grupo = []; }
     }
   }
   if (codes.some((c) => !m.has(c))) return null;
-  const sel = SELECIONADOS.test(t);
-  return codes.map((c) => `${m.get(c).replace(/[\s.:]+$/, "")}${sel && !SELECIONADOS.test(m.get(c)) ? " (produtos selecionados)" : ""}: ${c}`);
+  const sel = PROD_SELECIONADOS.test(t);
+  return codes.map((c) => `${m.get(c).replace(/[\s.:]+$/, "")}${(sel || naLista.has(c)) && !PROD_SELECIONADOS.test(m.get(c)) ? " (produtos selecionados)" : ""}: ${c}`);
 }
 
 // 29/12 (MELIGARNIER): "Cupons Mercado Livre para Beleza" no título e as regras soltas embaixo. O título se perdia e o código
@@ -586,7 +612,7 @@ async function processarPosts(ctx, res, fresh, origem) {
           }
           perfisCupom = [pc];
         }
-        const codes = extractCodes(p.text);
+        const codes = semPalavraDoTitulo(p.text, extractCodes(p.text));
         if (!codes.length) { res.sem_link++; continue; }
         const { loja, affiliate_url } = await couponLink(ctx, p);
         if (!loja || !affiliate_url) { res.sem_link++; continue; }
@@ -802,4 +828,4 @@ function quebrarLista(text) {
 }
 function tituloCurto(t) { let s = String(t).split(/\s[|–]\s/)[0].trim(); if (s.length > 110) s = s.slice(0, 110).replace(/[\s,;:-]+\S*$/, "") + "…"; return s; }
 
-if (typeof module !== "undefined") module.exports = { runLeitor, runLeitorWhatsApp, processarPosts, parseChannel, classify, extractCodes, titleOf, pricesOf, promoFlags, regrasPorCodigo, departamentoDoTitulo, comDepartamento };
+if (typeof module !== "undefined") module.exports = { runLeitor, runLeitorWhatsApp, processarPosts, parseChannel, classify, extractCodes, titleOf, pricesOf, promoFlags, regrasPorCodigo, semPalavraDoTitulo, departamentoDoTitulo, comDepartamento };
