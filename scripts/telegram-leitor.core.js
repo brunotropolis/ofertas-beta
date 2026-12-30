@@ -219,8 +219,10 @@ function promoFlags(t) {
 // ("22% OFF, limite de R$500: PRECINHO22"). O canal escreve regra > código ou código > regra; se o post não segue uma das
 // duas ordens do começo ao fim, null (não adivinha). "Produtos selecionados" vai junto, pra não valer como cupom geral.
 // 30/12: "Na lista: <link>" / "Lista: <link>" (cuponsm) também é cupom que só vale numa lista de produtos.
-const NA_LISTA = /^[^\p{L}\n]*(?:na\s+)?lista\s*:|v[aá]lido nessa lista/imu;
-const PROD_SELECIONADOS = /(?:produtos|itens)\s+selecionad/i;
+// 30/12 (OFERTACOMDESCONTO25 colado em 3 posts): "CUPONS MERCADO LIVRE SELECIONADOS", "itens de listas selecionadas" e
+// "Válido para: <link>" (PromosdaMih) dizem a mesma coisa.
+const NA_LISTA = /^[^\p{L}\n]*(?:na\s+)?lista\s*:|v[aá]lido nessa lista|v[aá]lidos?\s+para\s*:?\s*https?:/imu;
+const PROD_SELECIONADOS = /(?:produtos|itens|listas?|cupons(?:\s+(?:do\s+)?(?:mercado\s+livre|shopee|amazon|magalu))?)\s+selecionad/i;
 const SELECIONADOS = { test: (t) => PROD_SELECIONADOS.test(t) || NA_LISTA.test(t) };
 // 30/12: palavra gritada do título ("CORREEEE", "CUPONS BELEZA") não é código. Só tira se sobrar algum.
 function semPalavraDoTitulo(t, codes) {
