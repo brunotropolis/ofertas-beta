@@ -107,12 +107,14 @@ export function foraDoPerfil(perfilId: string | null | undefined, titulo: string
   if (!t) return null;
   if (tituloQuebrado(t)) return "título quebrado";
   if ((perfilId === PERFIL.maternas || perfilId === PERFIL.mae) && proibidoNbcal(t)) return "Lei 11.265 (mamadeira, bico, chupeta, fórmula)";
+  // 30/12: valia só na geral; saiu unha de Natal no canal Achados e guardanapo de Natal no Lar. Vale nos grupos da Day.
+  // Na Mãe só enfeite, decoração e unha: kit de perfume ou creme "Natal" segue (sobra de estoque; regra é decisão do Bruno).
+  if ((perfilId === PERFIL.maternas || perfilId === PERFIL.lar || (perfilId === PERFIL.mae && /\bunhas?\b|decora[cç]|enfeite|guirlanda|pisca/i.test(t))) && natalForaDeEpoca(t)) return "produto de Natal fora de época";
   switch (perfilId) {
     case PERFIL.maternas: {
       if (CRIANCA_MAIOR.test(t) && !/\b(0|1|2|3) ?(a|\+|meses)/i.test(t)) return "brinquedo de criança maior";
       // 21/12 (revisão da Garimpeira, simulação de 22/12): passavam por "baby"/"talher"/"infantil" no título
       if (/baby ?look|baby ?doll|baby[ -]?tees?\b|faqueiro|\bescolar\b|chaveiro|llavero|dry ?fit|\btreino\b|academia|fitness/i.test(t)) return "fora do tema (adulto, escola, cozinha)";
-      if (natalForaDeEpoca(t)) return "produto de Natal fora de época";
       if (termometroDeCasa(t)) return "termômetro de cozinha ou de ambiente";
       // 24/12: "Manta Asfáltica ... Telhado" passava por "manta" (simulação do mix novo)
       if (/asf[aá]ltic/i.test(t)) return "material de construção";

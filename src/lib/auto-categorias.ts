@@ -11,7 +11,7 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { foraDoPerfil, proibidoNbcal } from "@/lib/regras-perfil";
+import { foraDoPerfil, natalForaDeEpoca, proibidoNbcal } from "@/lib/regras-perfil";
 import { codigosDeCategoria } from "@/lib/cupom-do-dia";
 import { carregarBloqueios, motivoBloqueio } from "@/lib/bloqueados";
 import { lerRegras, categoriaDe, foraDasRegras } from "@/lib/regras-campanha";
@@ -267,6 +267,7 @@ async function escolherEnxoval(db: DB, c: Camp, n: number): Promise<string[]> {
     if (motivoBloqueio(bloqueios, c.perfil_id, o)) continue; // 26/Nov: lista de bloqueio + internacional
     // 30/12: "Fórmula Infantil Ninho" saiu 14h17 no Enxoval ("ninho" conta como enxoval). Lei 11.265, igual aos outros grupos.
     if (proibidoNbcal(o.title ?? "")) continue;
+    if (natalForaDeEpoca(o.title ?? "")) continue; // 30/12: "Roupa De Bebe Natal" saiu 15h20 no Enxoval
     usados.add(chave(o.title));
     ids.push(o.id);
   }
