@@ -290,7 +290,7 @@ const CH_EUFORIA = ["💥SUPER DICA💥", "💥OFERTA RELÂMPAGO💥", "💥BAIX
   "BAIXOUUUU! 🤩 ESSA É 🔝", "TÁ MUITO BARATOOOO! 🔝", "‼️OLHA ESSE PRECINHOOOO‼️", "🔥OFERTA RELÂMPAGO🔥", "🚨BAIXOUUUU MUITO🚨"];
 const FAM_CHAMADA: [RegExp, string][] = [
   [/\bfralda/i, "OFERTAS DE FRALDAS 🚼"],
-  [/brinquedo|chocalho|mordedor|tapete de atividade|m[oó]bile|pel[uú]cia|livr(o|inho)|blocos de montar|andador|cubo did/i, "🥳HORA DA BRINCADEIRA🥳"],
+  [/brinquedo|chocalho|mordedor|tapete de atividade|m[oó]bile|pel[uú]cia|livr(o|inho)|blocos de montar|andador|cubo did|carrinhos?\b.*(in[eé]rcia|fric[cç][aã]o|ve[ií]culos|constru[cç][aã]o|resgate|controle remoto|hot wheels)/i, "🥳HORA DA BRINCADEIRA🥳"],
   [/sab[aã]o (l[ií]quido|em p[oó])|amaciante|lava[- ]roupas|tira[- ]manchas/i, "‼️MAMÃES QUE QUEREM PRATICIDADE NA HORA DA LIMPEZA‼️"],
   [/ber[cç]o|carrinho|beb[eê] conforto|mois[eé]s|kit ber[cç]o|colch[aã]o|bolsa maternidade|mala maternidade|cadeirinha para (auto|carro)|body|mij[aã]o|macac[aã]o/i, "‼️PARA OS PAPAIS QUE ESTÃO ORGANIZANDO O ENXOVAL🤰❣️"],
 ];
