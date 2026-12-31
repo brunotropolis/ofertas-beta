@@ -102,6 +102,16 @@ export function natalForaDeEpoca(t: string, agora = new Date()): boolean {
   return m < 10 || (m === 12 && d.getUTCDate() > 25);
 }
 
+// 31/12 (Bruno: "da ok na ofertas"): cadeirinha de carro só sai se o anúncio diz o peso ou a idade (a Burigotto de R$ 342,93
+// saiu 30/12 sem nenhum dos dois). Acessório (protetor, capa, espelho para cadeirinha) não entra na regra.
+const CADEIRINHA_CARRO = /cadeir(?:a|inha)\b.{0,25}\b(?:carro|auto|automotiva|automotivo|autom[oó]vel|veicular|ve[ií]culo)\b|(?:cadeir(?:a|inha)|assento)\b.*\bisofix\b|assento (?:de |para )?(?:carro|eleva[cç][aã]o|elevat[oó]rio)|booster (?:de |para )?(?:carro|assento)|cadeirinha\b.{0,10}\bbeb[eê] conforto/i;
+const ACESSORIO_CADEIRINHA = /protetor|\bcapas?\b|espelho|organizador|almofada|redutor|brinquedo|m[oó]bile|suporte|tapete|\bbase\b|adaptador|cinto|presilha|manta|toldo/i;
+export function cadeirinhaSemPeso(t: string): boolean {
+  const m = t.match(CADEIRINHA_CARRO);
+  if (!m || ACESSORIO_CADEIRINHA.test(t.slice(0, m.index)) || /canopy|capa (?:de|para) (?:assento|cadeir)/i.test(t)) return false;
+  return !/\d\s*\+?\s*(?:kgs?|quilos?|kilos?|anos?|mes(?:es)?)\b/i.test(t);
+}
+
 export function foraDoPerfil(perfilId: string | null | undefined, titulo: string | null | undefined): string | null {
   const t = titulo || "";
   if (!t) return null;
@@ -110,6 +120,7 @@ export function foraDoPerfil(perfilId: string | null | undefined, titulo: string
   // 30/12: valia só na geral; saiu unha de Natal no canal Achados e guardanapo de Natal no Lar. Vale nos grupos da Day.
   // Na Mãe só enfeite, decoração e unha: kit de perfume ou creme "Natal" segue (sobra de estoque; regra é decisão do Bruno).
   if ((perfilId === PERFIL.maternas || perfilId === PERFIL.lar || (perfilId === PERFIL.mae && /\bunhas?\b|decora[cç]|enfeite|guirlanda|pisca/i.test(t))) && natalForaDeEpoca(t)) return "produto de Natal fora de época";
+  if (cadeirinhaSemPeso(t)) return "cadeirinha de carro sem peso ou idade no anúncio";
   switch (perfilId) {
     case PERFIL.maternas: {
       if (CRIANCA_MAIOR.test(t) && !/\b(0|1|2|3) ?(a|\+|meses)/i.test(t)) return "brinquedo de criança maior";

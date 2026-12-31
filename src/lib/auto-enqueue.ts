@@ -445,6 +445,10 @@ export async function escolherOfertas(db: DB, c: AutoCampaign, n: number, daySta
   let nTele = feitos.filter((o) => o.source === "telegram").length;
   let nAuto = feitos.filter((o) => o.source === "auto").length;
   const poolCupom = (cupons ?? []) as Cand[];
+  // 31/12: tetos de aviso de cupom do ML por hora e de aspirador nasal por dia (só na geral das Maternas)
+  const comTetos = c.perfil_id === PERFIL_MATERNAS && (c.categoria ?? "geral") === "geral";
+  const uso = comTetos ? await usoDosTetos(db, c, dayStart) : { cupomMlHora: 0, nasalDia: 0 };
+  const nasalCheio = (x: Cand) => comTetos && ehAspiradorNasal(x.title) && uso.nasalDia >= MAX_NASAL_DIA;
   if (!dupla) {
     const ids = await escolherPorCategoria(db, "cupons", c, n, dayStart);
     for (const id of ids) poolCupom.push({ id, kind: "cupom", title: null, platform: null, source: "telegram" });
@@ -491,6 +495,7 @@ export async function escolherOfertas(db: DB, c: AutoCampaign, n: number, daySta
     if (c.perfil_id === PERFIL_GEEK && BRINQUEDO_GEEK.test(tt)) return false;
     // 25/Nov (Bruno: "aplica a correção em tudo"): regra única do perfil, igual nos grupos e canais (regras-perfil.ts)
     if (o.kind !== "cupom" && foraDoPerfil(c.perfil_id, tt)) return false;
+    if (o.kind !== "cupom" && nasalCheio(o)) return false;
     if (ehMlCaro(o) && !caroVaria(o)) return false;
     if (rotina && soMlProduto(o) && ((ALGODAO.test(tt) && ((o.price_current ?? 0) > PRECO_MAX_ALGODAO_ML || (nVolta.get("algodao") ?? 0) >= TETO_ML_ALGODAO)) || (ML_SABAO.test(tt) && nMlSabao >= TETO_ML_SABAO) || (ML_POMADA.test(tt) && nMlPomada >= TETO_ML_POMADA))) return false;
     if (maternas && (c.categoria ?? "geral") === "geral" && precoMl(o) > 200) {
@@ -576,7 +581,7 @@ export async function escolherOfertas(db: DB, c: AutoCampaign, n: number, daySta
     // 21/12 revisão: às 8h a rotina não abre com aviso de cupom (a equipe abria o dia com fralda da Amazon)
     if (nCupons / t < metaCupom && !(rotina && horaBrt() === 8)) {
       const atrasadas = rotina ? lojasAtrasadas(naHora) : null;
-      const i = poolCupom.findIndex((x) => (x.title == null || !jaFoi(x)) && (!atrasadas || atrasadas.includes(lojaRotina(x) as LojaRotina)));
+      const i = poolCupom.findIndex((x) => (x.title == null || !jaFoi(x)) && !(comTetos && x.platform === "ml" && uso.cupomMlHora >= MAX_CUPOM_ML_HORA) && (!atrasadas || atrasadas.includes(lojaRotina(x) as LojaRotina)));
       if (i >= 0) { o = poolCupom.splice(i, 1)[0]; nCupons++; }
     }
     // 21/12 rotina do dia: a hora escolhe a loja (mais atrasada primeiro) e a cadeia de sempre escolhe o produto dela.
@@ -604,9 +609,9 @@ export async function escolherOfertas(db: DB, c: AutoCampaign, n: number, daySta
         // tipo novo primeiro (Maternas, depois Geek); só repete tipo se não tiver nenhum outro
         const novo = (x: Cand) => ehGadget(x.title) && !tiposGadget.has(tipoGadget(x.title));
         o = pega(novo);
-        if (!o) { const i = poolGadgetGeek.findIndex((x) => daLoja(x) && !jaFoi(x) && novo(x) && !amazonCaraNaGeral(x)); if (i >= 0) o = poolGadgetGeek.splice(i, 1)[0]; }
+        if (!o) { const i = poolGadgetGeek.findIndex((x) => daLoja(x) && !jaFoi(x) && novo(x) && !amazonCaraNaGeral(x) && !nasalCheio(x)); if (i >= 0) o = poolGadgetGeek.splice(i, 1)[0]; }
         if (!o) o = pega((x) => ehGadget(x.title));
-        if (!o) { const i = poolGadgetGeek.findIndex((x) => daLoja(x) && !jaFoi(x) && !amazonCaraNaGeral(x)); if (i >= 0) o = poolGadgetGeek.splice(i, 1)[0]; }
+        if (!o) { const i = poolGadgetGeek.findIndex((x) => daLoja(x) && !jaFoi(x) && !amazonCaraNaGeral(x) && !nasalCheio(x)); if (i >= 0) o = poolGadgetGeek.splice(i, 1)[0]; }
         if (o) tiposGadget.add(tipoGadget(o.title));
       }
       if (!o && R?.meta_lojas) {
@@ -660,6 +665,7 @@ export async function escolherOfertas(db: DB, c: AutoCampaign, n: number, daySta
     if (!o) o = cadeia();
     if (!o) break;
     escolhidos.push(o);
+    if (o.kind === "cupom" && o.platform === "ml") uso.cupomMlHora++; else if (o.kind !== "cupom" && ehAspiradorNasal(o.title)) uso.nasalDia++;
     usados.add(chaveProduto(o.title));
     if (maternas && o.kind !== "cupom") titulosHoje.push({ t: o.title, l: lojaRotina(o) });
     const pid = idOferta(o);
@@ -738,6 +744,26 @@ type CupomMagalu = { code: string; valor: number | null; pct: number | null; min
 // Aqui: às 9h e às 13h, os códigos do ML dos canais ainda não postados hoje (mesmo filtro do aviso de cupom: das
 // últimas 3h, válidos, sem esgotado), de 2 a 6 por lista. Com 1 só, segue o aviso avulso de sempre. Os códigos da
 // lista contam como usados no dia (não repetem avulsos). Conta como post do ML na grade da hora.
+// 31/12 (Bruno: "da ok na ofertas"): no máx. 2 avisos de cupom do ML por hora na geral das Maternas (avulso ou lista;
+// às 9h de 31/12 foram 2 listas nas 4 vagas do ML) e no máx. 1 aspirador nasal por dia (30/12 saíram 3).
+const MAX_CUPOM_ML_HORA = 2, MAX_NASAL_DIA = 1;
+const NASAL = /\b(?:aspirador|sugador)\b.{0,40}\b(?:nasal|nariz|narinas?|secre[cç])|nosefrida/i;
+export const ehAspiradorNasal = (t: string | null | undefined) => NASAL.test(t || "");
+export async function usoDosTetos(db: DB, c: AutoCampaign, dayStart: string): Promise<{ cupomMlHora: number; nasalDia: number }> {
+  // 12h antes do dia: pega também o que ficou na fila de ontem e sai hoje
+  const { data, error } = await db.from("publication_queue").select("status, published_at, offer:offers(kind, platform, title)")
+    .contains("campaign_ids", [c.id]).in("status", ["pending", "publishing", "published"])
+    .gte("created_at", new Date(new Date(dayStart).getTime() - 12 * 3600_000).toISOString()).limit(500);
+  if (error) return { cupomMlHora: MAX_CUPOM_ML_HORA, nasalDia: MAX_NASAL_DIA }; // sem leitura, não arrisca passar do teto
+  const h0 = inicioDaHora();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const l = ((data ?? []) as any[]).filter((r) => r.offer);
+  return {
+    cupomMlHora: l.filter((r) => r.offer.kind === "cupom" && r.offer.platform === "ml" && contaNaHora(r, h0)).length,
+    nasalDia: l.filter((r) => r.offer.kind !== "cupom" && ehAspiradorNasal(r.offer.title) && (r.status !== "published" || (r.published_at ?? "") >= dayStart)).length,
+  };
+}
+
 async function listaCuponsMl(db: DB, c: AutoCampaign, dayStart: string): Promise<string> {
   const h = horaBrt();
   if (h !== 9 && h !== 13) return "fora da hora";
@@ -745,6 +771,7 @@ async function listaCuponsMl(db: DB, c: AutoCampaign, dayStart: string): Promise
   const ref = `lista_cupons_ml_${dia}_${h}`;
   const { data: ja } = await db.from("offers").select("id").eq("source_ref", ref).limit(1);
   if (ja?.length) return "já tem";
+  if ((await usoDosTetos(db, c, dayStart)).cupomMlHora >= MAX_CUPOM_ML_HORA) return "já saíram 2 avisos do ML na hora";
   // 22/12 (Bruno: "quero, manda ver"): a lista é o resumo da equipe (repetia às 9h e 13h os códigos do dia, mesmo os
   // que já tinham saído avulsos). Junta os códigos válidos do ML das últimas 6h: cupom avulso dos canais e os códigos
   // da página de cupons (item com código). Fora: código morto/esgotando e cupom vencido. Era: escolherPorCategoria,
@@ -945,6 +972,8 @@ async function furarComExclusiva(db: DB, c: AutoCampaign, dayStart: string): Pro
     && !(regrasEx?.so_categorias && !categoriaDe(regrasEx, o))
     && !(idOferta(o) && ids.has(idOferta(o))) && !nomes.has(chaveProduto(o.title))
     && !(c.perfil_id === PERFIL_MATERNAS && feitos.some((x) => x.kind !== "cupom" && lojaRotina(x) !== lojaRotina(o) && mesmoProduto(x.title, o.title))));
+  if (c.perfil_id === PERFIL_MATERNAS && (c.categoria ?? "geral") === "geral" && vivos.some((o) => ehAspiradorNasal(o.title))
+    && (await usoDosTetos(db, c, dayStart)).nasalDia >= MAX_NASAL_DIA) vivos.splice(0, vivos.length, ...vivos.filter((o) => !ehAspiradorNasal(o.title)));
   if (!vivos.length) return "sem exclusiva no ar";
   // 22/12 (pente das 9h46: 5 exclusivas da Amazon furaram a grade e o ML das 8h e 9h ficou sem produto): na rotina a
   // exclusiva só entra se a loja dela ainda deve post na hora (mesma conta do escolherOfertas)
@@ -1080,7 +1109,9 @@ export async function autoEnqueueAll(db: DB): Promise<AutoEnqueueResult> {
         // 22/12 (pente 10h42: cupom da Shopee furou às 10h, hora sem Shopee na grade): na rotina o cupom fresco só fura
         // se a loja dele ainda deve post na hora
         const livres = rotina0 ? await lojasLivresNaHora(db, c, dayStart) : null;
+        const mlCheio = cat0 === "geral" && c.perfil_id === PERFIL_MATERNAS && (await usoDosTetos(db, c, dayStart)).cupomMlHora >= MAX_CUPOM_ML_HORA;
         for (const f of ((frescos ?? []) as any[]).filter((x) => !(rotina0 && MAGALU_SO_CUPOM && x.platform === "magalu")
+          && !(mlCheio && x.platform === "ml")
           && (!livres || livres.includes(lojaRotina(x) as LojaRotina))).slice(0, 1)) {
           const { error } = await db.from("publication_queue").insert({ offer_id: f.id, campaign_ids: [c.id], position: frente--, status: "pending", created_by: null });
           if (!error) {

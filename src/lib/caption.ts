@@ -334,6 +334,12 @@ const retiraNaLoja = (offer: CaptionOffer) => {
   return !s || s === "magazineluiza";
 };
 
+// 31/12 (Bruno: "da ok na ofertas"): a IA não promete segurança ("Diversão segura na água", boia flamingo de 30/12).
+// Frase que promete é descartada e o post sai sem ela; o pedido à IA também proíbe (REGRA_SEM_PROMESSA).
+const PROMETE_SEGURANCA = /\bsegur(?:[oa]s?|an[cç]a|amente|[ií]ssim[oa]s?)\b|\bprotegid[oa]s?\b|sem (?:nenhum )?(?:risco|perigo|preocupa|susto|acidente)|livre de (?:risco|perigo|acidente)|(?:evita|previne|contra) (?:quedas?|acidentes?|afogamento|sufocamento)|antiafogamento|pode (?:deixar|ficar) tranquil/i;
+export const prometeSeguranca = (t: string) => PROMETE_SEGURANCA.test(t);
+export const REGRA_SEM_PROMESSA = "REGRA OBRIGATÓRIA: não prometa segurança nem proteção (nada de seguro, segurança, protegido, sem risco, evita acidentes, pode ficar tranquila) e não invente capacidade, idade ou uso que não esteja no nome do produto.";
+
 export function buildMaternityCaption(offer: CaptionOffer, creative: string | null): string {
   const link = offer.affiliate_url || offer.url;
   const lj = lojaDoLink(link, offer.platform, offer.url) || offer.platform || "";
@@ -342,7 +348,7 @@ export function buildMaternityCaption(offer: CaptionOffer, creative: string | nu
   const fralda = isFralda(offer.title);
   const linhasIa = (creative || "").split("\n").map((l) => l.trim()).filter(Boolean);
   const frase0 = linhasIa.length >= 2 ? linhasIa.slice(1).join(" ") : "";
-  const frase = frase0 && frase0.length <= 90 && (ehReposicao(offer.title) || !/estoc|estoqu/i.test(frase0)) ? frase0 : "";
+  const frase = frase0 && frase0.length <= 90 && !prometeSeguranca(frase0) && (ehReposicao(offer.title) || !/estoc|estoqu/i.test(frase0)) ? frase0 : "";
   const a = offer.price_current;
   const parts: string[] = [];
   if (ch) parts.push(ch);

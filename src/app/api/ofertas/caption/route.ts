@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { CaptionRequestSchema, parseOrError } from "@/lib/schemas";
+import { REGRA_SEM_PROMESSA } from "@/lib/caption";
 import { createClient } from "@/lib/supabase/server";
 
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
@@ -26,7 +27,7 @@ Crie uma legenda curta e impactante em português brasileiro para a oferta abaix
 Use emojis relevantes. Máximo de 4 linhas. Tom animado e urgente.
 Destaque o desconto se houver. Inclua uma chamada para ação no final.`;
 
-  const systemPrompt = ai_prompt || defaultPrompt;
+  const systemPrompt = `${ai_prompt || defaultPrompt}\n\n${REGRA_SEM_PROMESSA}`;
 
   const offerInfo = [
     `Produto: ${title}`,

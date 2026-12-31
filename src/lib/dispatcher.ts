@@ -21,7 +21,7 @@ import { filtroGoogle } from "@/lib/filtro-google";
 import { carregarBloqueios, motivoBloqueio } from "@/lib/bloqueados";
 import { CODIGO_MORTO } from "@/lib/auto-categorias";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { buildCouponCaption, buildMaternityCaption, isFralda, type PromoMeta } from "@/lib/caption";
+import { buildCouponCaption, buildMaternityCaption, isFralda, REGRA_SEM_PROMESSA, type PromoMeta } from "@/lib/caption";
 import { loadCuponsDoDia, melhorCupom, cupomNaturaInfo } from "@/lib/cupom-do-dia";
 import { CAMPANHA_CODIGO, LNKS_ETIQUETA, codigoCampanha, comGrupo, grupoNoLnks, linkDaLoja, linkLnks, lojaDoLink, marcaGrupo, nomeDaLoja, corDaLoja } from "@/lib/encurtar";
 import { intervaloFimDeSemana } from "@/lib/fim-de-semana";
@@ -165,7 +165,7 @@ async function generateFromCampaignPrompt(offer: Offer, aiPrompt: string): Promi
   } else {
     prompt = `${aiPrompt}\n\nPRODUTO: ${nome}\nPREÇO: ${preco}`;
   }
-  return callHaiku(prompt);
+  return callHaiku(`${prompt}\n\n${REGRA_SEM_PROMESSA}`);
 }
 
 // 26/11 (Bruno: "dividir o nome do produto mais curto e abaixo um pequeno descritivo"; o título longo aparece na
