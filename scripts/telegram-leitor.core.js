@@ -200,6 +200,18 @@ function titleOf(t) {
   return (cand[0] || lines.find((l) => l.length > 5) || "").slice(0, 200);
 }
 
+// 31/12 (Fralda Personal, 16h54): o canal põe M, G e XG no mesmo post, com o tamanho só na linha de cada link, e o nosso
+// post saía "Fralda Personal Baby Protect & Sec, R$ 30,08" sem dizer que era a M com 40. Fralda sem tamanho no nome do
+// canal usa o nome da loja, que é do link postado, só quando ele traz UM tamanho (anúncio com vários não resolve nada).
+const TAM_FRALDA = /(?<![\p{L}\p{N}]|\d\s)(?:rn|pp?|m|g|x{1,3}g|g{2,3}|eg|rec[eé]m[ -]nascid[oa]s?)(?![\p{L}\p{N}])/giu;
+function tamanhosFralda(t) { return new Set((String(t || "").match(TAM_FRALDA) || []).map((x) => norm(x).replace(/^recem.*/, "rn"))); }
+function comTamanho(titulo, oficial) {
+  if (!titulo || !oficial || !/^\W*(?:kit\s+(?:\d+\s+)?)?fraldas?\b/i.test(titulo) || /\b(?:pano|boca|ombro)\b|ecol[oó]gic|reutiliz/i.test(titulo)) return titulo;
+  if (tamanhosFralda(titulo).size || /tamanho\s*\d/i.test(titulo)) return titulo;
+  const nome = tituloCurto(oficial);
+  return /fralda/i.test(nome) && tamanhosFralda(nome).size === 1 ? nome : titulo;
+}
+
 function pricesOf(t) {
   const cur = money((t.match(/\bpor:?\s*R\$\s*([\d.]+(?:,\d{1,2})?)/i) || [])[1]) ?? money((t.match(/R\$\s*([\d.]+(?:,\d{1,2})?)/) || [])[1]);
   const orig = money((t.match(/\bde:?\s*R\$\s*([\d.]+(?:,\d{1,2})?)/i) || [])[1]);
@@ -637,7 +649,7 @@ async function processarPosts(ctx, res, fresh, origem) {
           source: origem.source, source_channel: origem.canal, kind: "produto", perfil,
           source_ref: `tg_${link.platform || link.plat}_${link.ref}_${brtStamp(p.time)}`,
           platform: link.platform, url: link.url, affiliate_url: link.affiliate_url,
-          title: tituloLista || titleOf(textoNome) || link.officialTitle || null, price_current: cur, price_original: orig,
+          title: tituloLista || comTamanho(titleOf(textoNome), link.officialTitle) || link.officialTitle || null, price_current: cur, price_original: orig,
           image_url: link.image || null, coupon_code: codes[0] || null, // nunca a foto do post (tem a marca do canal) — 10/Out
           extra_text: null,
           coupon_meta: { post: origem.postUrl(p), foto: link.image ? "loja" : "telegram", codes: codes.length ? codes : undefined },
