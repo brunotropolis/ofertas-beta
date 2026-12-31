@@ -47,6 +47,21 @@ function nomeBate(tituloPost, oficial) {
 }
 // "ESGOTADO" (o canal costuma EDITAR o post depois). "Esgota rápido" é chamada de urgência, não conta.
 const ESGOTADO = /\besgotad[oa]s?\b|\besgotou\b|\bacabou o estoque\b|\bsem estoque\b/i;
+// 31/12: "🚨Cupom "4N0N0V0N4SH0" da Shopee ESGOTADO!" (@promocaozinha) só tirava o próprio post; o código tinha vindo de
+// outros dois canais e saiu numa Pampers 5h depois. Agora o código morto vale pra todos os canais por 24h: tira o que ele
+// criou e não deixa entrar de novo, até algum canal dizer que voltou. Só conta com o código na MESMA linha do "esgotado"
+// (produto esgotado que cita um cupom em outra linha não mata o cupom).
+const VOLTOU = /\bvoltou\b|\brenovad|\breativad|\bliberad|\bde volta\b/i;
+const temCodigo = (texto, c) => new RegExp(`(?:^|[^A-Z0-9])${c}(?![A-Z0-9])`).test(texto || "");
+function codigosMortos(texto, conhecidos = []) {
+  const out = new Set();
+  for (const l of (texto || "").split("\n")) {
+    if (!ESGOTADO.test(l) || /n[aã]o (?:est[aá] )?esgot/i.test(l) || !/cupo[mn]|c[oó]digo/i.test(l) || /https?:|R\$/.test(l)) continue;
+    for (const t of l.match(/[A-Z0-9]{5,20}/g) || []) if (/[A-Z]/.test(t) && /\d/.test(t) && temCodigo(l, t)) out.add(t);
+    for (const c of conhecidos) if (temCodigo(l, c)) out.add(c);
+  }
+  return [...out];
+}
 const STOP_CODES = new Set(["OFF", "PIX", "FULL", "SHOPEE", "CUPOM", "CUPONS", "MERCADO", "LIVRE", "AMAZON", "PRIME", "LINK", "ATIVE", "AQUI", "ALERTA", "SAIU", "SAINDO", "RESGATE", "CARRINHO", "LOJAS", "OFICIAIS", "RELAMPAGO", "OFERTA", "OFERTAS", "BRL", "FRETE", "GRATIS", "HOJE", "AGORA", "CORRE", "RAPIDO", "MAGALU", "LISTA", "SITE", "CODIGO", "VOLTOU", "BAIXOU", "PROMO", "PROMOCAO", "ACIMA", "LIMITE", "ATENCAO", "URGENTE", "NOVO", "NOVOS", "DESCONTO", "VALE"]);
 
 function norm(s) { return (s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
@@ -496,6 +511,17 @@ async function runLeitor(ctx) {
   const now = Date.now();
   const res = { lidos: 0, novos: 0, ruido: 0, fora_nicho: 0, sem_link: 0, esgotado: 0, enviados: [], erros: [], esgotados: [] };
 
+  const DIA = 24 * 3600_000;
+  state.mortos = state.mortos || {};       // código > quando soubemos que esgotou
+  state.mortosAvisos = state.mortosAvisos || {}; // post do aviso já contado (senão ele remataria o código que voltou)
+  state.codPosts = state.codPosts || {};   // código > { post: quando } das ofertas que mandamos
+  for (const m of [state.mortos, state.mortosAvisos]) for (const k of Object.keys(m)) if (now - m[k] > DIA) delete m[k];
+  for (const [c, ps] of Object.entries(state.codPosts)) {
+    for (const u of Object.keys(ps)) if (now - ps[u] > DIA) delete ps[u];
+    if (!Object.keys(ps).length) delete state.codPosts[c];
+  }
+  const vistos = [];
+
   for (const ch of cfg.channels) {
     let html;
     try { html = (await ctx.http({ url: `https://t.me/s/${ch}`, headers: { "user-agent": UA } })).body; }
@@ -504,6 +530,16 @@ async function runLeitor(ctx) {
     res.lidos += posts.length;
     // posts (novos ou antigos, editados) que viraram ESGOTADO → painel tira o item
     for (const p of posts) if (ESGOTADO.test(p.text)) res.esgotados.push(`https://t.me/${ch}/${p.id}`);
+    for (const p of posts) {
+      const url = `https://t.me/${ch}/${p.id}`;
+      vistos.push({ url, text: p.text });
+      if (now - p.time > DIA) continue;
+      if (!state.mortosAvisos[url]) {
+        const ks = codigosMortos(p.text, Object.keys(state.codPosts));
+        if (ks.length) { state.mortosAvisos[url] = now; for (const k of ks) state.mortos[k] = now; }
+      }
+      if (VOLTOU.test(p.text) && !ESGOTADO.test(p.text)) for (const k of Object.keys(state.mortos)) if (p.time > state.mortos[k] && temCodigo(p.text, k)) delete state.mortos[k];
+    }
     const last = state.last[ch];
     const fresh = posts.filter((p) => (last ? p.id > last : now - p.time < cfg.firstRunHours * 3600_000));
     if (posts.length) state.last[ch] = Math.max(last || 0, ...posts.map((p) => p.id));
@@ -511,6 +547,20 @@ async function runLeitor(ctx) {
 
     await processarPosts(ctx, res, fresh, { source: "telegram", canal: "@" + ch, postUrl: (p) => `https://t.me/${ch}/${p.id}` });
   }
+  const mortos = Object.keys(state.mortos);
+  if (mortos.length) {
+    const antes = res.enviados.length;
+    // aviso de categoria (so_categoria) nunca é postado e continua valendo como marca
+    res.enviados = res.enviados.filter((o) => o.coupon_meta?.so_categoria || ![o.coupon_code, ...(o.coupon_meta?.codes || [])].some((c) => c && mortos.includes(c)));
+    res.codigo_morto = antes - res.enviados.length;
+    res.mortos = mortos;
+    for (const c of mortos) {
+      res.esgotados.push(...Object.keys(state.codPosts[c] || {}));
+      for (const v of vistos) if (temCodigo(v.text, c)) res.esgotados.push(v.url);
+    }
+    res.esgotados = [...new Set(res.esgotados)].slice(0, 500);
+  }
+  for (const o of res.enviados) for (const c of o.coupon_meta?.codes || []) if (o.coupon_meta.post) (state.codPosts[c] = state.codPosts[c] || {})[o.coupon_meta.post] = now;
   return res;
 }
 
