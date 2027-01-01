@@ -97,6 +97,8 @@ async function linksReserva(urls) {
 async function gerarLinks(page, urls) {
   await page.goto('https://www.mercadolivre.com.br/afiliados/linkbuilder', { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
   await sleep(3000);
+  // 01/01/2027: login vencido manda pra tela de entrar e o evaluate morria no meio; agora devolve vazio e cai na reserva
+  if (/\/login|\/lgz\//.test(page.url())) { console.log('chrome deslogado, vou pra reserva'); return {}; }
   return page.evaluate(async (urls, tag) => {
     const csrf = (document.cookie.match(/_csrf=([^;]+)/) || [])[1] || '';
     const out = {};
@@ -109,7 +111,7 @@ async function gerarLinks(page, urls) {
       } catch (e) {}
     }
     return out;
-  }, urls, E.ML_TAG_MATERNA);
+  }, urls, E.ML_TAG_MATERNA).catch(e => { console.log('links pelo chrome falhou:', e.message); return {}; });
 }
 
 (async () => {
