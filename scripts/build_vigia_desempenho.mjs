@@ -47,7 +47,7 @@ if (urg.length) {
   const dia = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
   const u = await h.httpRequest({ url: 'https://avisos.brunotropolis.com.br/avisar', method: 'POST',
     headers: { 'x-avisos-secret': ${JSON.stringify(env.AVISOS_SECRET)}, 'content-type': 'application/json' },
-    body: { origem: 'Ofertas', chave: 'desempenho-urgente:' + dia, nivel: 'urgente', texto: '🚨 Ofertas Maternas:\n' + urg.map((l) => '• ' + l).join('\n') }, json: true, returnFullResponse: true, ignoreHttpStatusErrors: true, timeout: 30000 });
+    body: { origem: 'Ofertas', chave: 'desempenho-urgente:' + dia, nivel: 'urgente', texto: '🚨 Ofertas Maternas:\\n' + urg.map((l) => '• ' + l).join('\\n') }, json: true, returnFullResponse: true, ignoreHttpStatusErrors: true, timeout: 30000 });
   urgente = u.statusCode;
 }
 return [{ json: { alertas: linhas, enviado, urgentes: urg, urgente, resumo: r.body } }];
